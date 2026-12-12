@@ -266,6 +266,69 @@ func TestSavedKiroSessionList(t *testing.T) {
 	}
 }
 
+func TestSavedCrushSessionList(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("the stand-in executable is a POSIX script")
+	}
+	cwd := resolvePath(t.TempDir())
+	list := `[{"uuid":"49b59614-8228-4eeb-a62c-ea3a752ef61f","created":"2026-12-12T14:30:54Z","modified":"2026-12-12T14:31:31Z"}]`
+	for _, tc := range []struct {
+		name, stdout, stderr string
+		exit                 int
+		wantSaved            bool
+		wantError            []string
+		omit                 []string
+	}{
+		{
+			name: "read failure", exit: 2,
+			stderr:    "missing proxy token=token-secret password: password-secret https://user:pass@host/",
+			wantError: []string{"crush session list --json", "exit status 2", "missing proxy", "[REDACTED]"},
+			omit:      []string{"token-secret", "password-secret", "user:pass"},
+		},
+		{
+			name:      "invalid JSON",
+			stdout:    "START-OF-OUTPUT" + strings.Repeat("noise ", 200) + "token=json-secret END-OF-OUTPUT",
+			wantError: []string{"crush session list --json: printed no session list", "END-OF-OUTPUT", "[REDACTED]"},
+			omit:      []string{"START-OF-OUTPUT", "json-secret"},
+		},
+		{name: "saved with stderr warning", stderr: "warning from wrapper", stdout: list, wantSaved: true},
+		{name: "missing id", stdout: strings.ReplaceAll(list, crushCapturedID, "11111111-1111-4111-8111-111111111111")},
+		{name: "empty list", stdout: `[]`},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			bin := t.TempDir()
+			quote := func(value string) string { return "'" + strings.ReplaceAll(value, "'", "'\"'\"'") + "'" }
+			script := fmt.Sprintf("#!/bin/sh\n[ \"$*\" = 'session list --json' ] || exit 99\nprintf '%%s\\n' %s\nprintf '%%s\\n' %s >&2\nexit %d\n", quote(tc.stdout), quote(tc.stderr), tc.exit)
+			if err := os.WriteFile(filepath.Join(bin, "crush"), []byte(script), 0o755); err != nil {
+				t.Fatal(err)
+			}
+			saved, err := Saved("crush", "none", crushCapturedID, Launch{Cwd: cwd, Env: Env{"PATH": bin}})
+			if len(tc.wantError) == 0 {
+				if saved != tc.wantSaved || err != nil {
+					t.Fatalf("Saved = %v, %v, want %v, nil", saved, err, tc.wantSaved)
+				}
+				return
+			}
+			if saved || err == nil {
+				t.Fatalf("Saved = %v, %v, want false and an error", saved, err)
+			}
+			if !strings.HasPrefix(err.Error(), "cannot read the conversations crush saved:") {
+				t.Errorf("error lost its prefix: %v", err)
+			}
+			for _, want := range tc.wantError {
+				if !strings.Contains(err.Error(), want) {
+					t.Errorf("error %q does not contain %q", err, want)
+				}
+			}
+			for _, secret := range tc.omit {
+				if strings.Contains(err.Error(), secret) {
+					t.Errorf("error contains %q", secret)
+				}
+			}
+		})
+	}
+}
+
 func TestSavedOtherStoreKeepsGenericError(t *testing.T) {
 	_, err := Saved("codex", "codex", "ses_saved", Launch{Cwd: t.TempDir(), Env: Env{"CODEX_HOME": t.TempDir()}})
 	if err == nil || err.Error() != "cannot read the conversations codex saved" {

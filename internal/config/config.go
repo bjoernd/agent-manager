@@ -70,12 +70,12 @@ type Tool struct {
 	// SessionStore names the built-in capturer that reads back the id a tool
 	// minted itself when it has no SessionIDFlag ("codex", "opencode",
 	// "gemini", "hermes", "command-code", "muse", "antigravity", "omp", "cursor"
-	// or "kiro").
+	// "kiro" or "crush").
 	SessionStore string `toml:"session_store"`
 	// MCP picks how the agent-manager MCP server is registered into this
 	// tool's sessions: "claude", "codex", "opencode", "grok", "gemini",
 	// "hermes", "command-code", "muse", "antigravity", "cursor", "kiro",
-	// "copilot" or "none".
+	// "copilot", "crush" or "none".
 	// Empty uses the tool's config key when it names a known style.
 	MCP string `toml:"mcp"`
 	// SessionReport names how the manager learns each conversation the

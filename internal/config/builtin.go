@@ -698,6 +698,32 @@ rules = [
   { state = "working", pattern = "(?m)^›[ \\t]+Kiro is working · [^\\n]*(?:\\n(?:[^›\\n][^\\n]*)?)*\\z" },
 ]
 
+[tools.crush]
+command = "crush"
+minimum_version = "1.0.0"
+session_report = "none"
+# Crush mints the session UUID. The capturer reads it from session list --json.
+session_store = "crush"
+resume_by_id_command = "crush --session {id}"
+revive_command = "crush --continue"
+# Interactive Crush takes no positional startup prompt or model flags. Submit
+# the first prompt after its composer appears; model choice stays in ctrl+l.
+prompt_mode = "send"
+mcp = "crush"
+default_status = "idle"
+activity_cutoff = "(?m)^\\s*> "
+input_placeholder = "^(?:Ready(?:!|\\.\\.\\.|\\?| for instructions)|Working!|Working\\.\\.\\.|Brrrrr\\.\\.\\.|Prrrrrrrr\\.\\.\\.|Processing\\.\\.\\.|Thinking\\.\\.\\.)$"
+turn_end = "^\\s*◇ .+ in [\\dhms. ]+ • "
+chrome_line = "^\\s*◇ .+ in [\\dhms. ]+ • .*$"
+user_echo = "^ │ (.+)$"
+# The stable running signal is the footer below the composer; the placeholder
+# and spinner text above it are randomized.
+busy_footer = "(?m)^\\s*▼ NORMAL\\s+esc (?:cancel|clear queue)\\b"
+rules = [
+  { state = "waiting", pattern = "(?m)^[^\\n]*│ Permission Required\\b" },
+  { state = "waiting", pattern = "(?m)^\\s*│ enter open • esc exit • ↑/↓ choose\\b" },
+]
+
 [tools.copilot]
 command = "copilot"
 icon = "\uEC1E"

@@ -146,6 +146,7 @@ func TestVersionNumberReadsEachCLIBanner(t *testing.T) {
 		"grok 1.0.62 (1474f9cbdd91)":        "1.0.62",
 		"omp/18.8.8":                        "18.8.8",
 		"Muse Code 1.4.11 (1.4.11-R6667.1)": "1.4.11",
+		"crush version v1.0.0":              "1.0.0",
 	} {
 		if got := versionNumber.FindString(banner); got != want {
 			t.Errorf("%q read as %q, want %q", banner, got, want)

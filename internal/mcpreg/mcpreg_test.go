@@ -33,6 +33,7 @@ func TestStyleResolution(t *testing.T) {
 		{"antigravity", "", "antigravity"},
 		{"cursor", "", "cursor"},
 		{"kiro", "", "kiro"},
+		{"crush", "", "crush"},
 		{"copilot", "", "copilot"},
 		{"pi", "", "none"},
 		{"omp", "", "none"},

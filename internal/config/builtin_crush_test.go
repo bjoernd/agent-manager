@@ -1,0 +1,35 @@
+package config
+
+import "testing"
+
+func TestCrushDefaults(t *testing.T) {
+	cfg, err := Default()
+	if err != nil {
+		t.Fatal(err)
+	}
+	tool, ok := cfg.Tools["crush"]
+	if !ok {
+		t.Fatal("Crush is not a built-in tool")
+	}
+	if tool.Command != "crush" || tool.MinimumVersion != "1.0.0" {
+		t.Fatalf("Crush launch = %q, minimum version %q", tool.Command, tool.MinimumVersion)
+	}
+	if tool.SessionReport != "none" || tool.SessionStore != "crush" {
+		t.Fatalf("Crush conversation tracking = report %q, store %q", tool.SessionReport, tool.SessionStore)
+	}
+	if tool.ResumeByIDCommand != "crush --session {id}" || tool.ReviveCommand != "crush --continue" {
+		t.Fatalf("Crush resume = %q, fallback %q", tool.ResumeByIDCommand, tool.ReviveCommand)
+	}
+	if tool.PromptMode != "send" || tool.ActivityCutoff == "" || tool.InputPlaceholder == "" {
+		t.Fatalf("Crush prompt configuration = %+v", tool)
+	}
+	if tool.MCP != "crush" {
+		t.Fatalf("Crush MCP = %q want crush", tool.MCP)
+	}
+	if tool.SessionIDFlag != "" || tool.ResumePickerCommand != "" || tool.ForkCommand != "" || tool.ForkKeys != "" {
+		t.Fatalf("Crush declares unsupported session controls: %+v", tool)
+	}
+	if tool.Catalog != "" || tool.CatalogCommand != "" || tool.ModelArgs != "" || tool.EffortArgs != "" || tool.ProfileArgs != "" {
+		t.Fatalf("Crush declares unsupported launch choices: %+v", tool)
+	}
+}

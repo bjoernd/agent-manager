@@ -93,6 +93,7 @@ var knownStyles = map[string]bool{
 	"antigravity":  true,
 	"cursor":       true,
 	"kiro":         true,
+	"crush":        true,
 	"copilot":      true,
 	StyleNone:      true,
 }
@@ -184,6 +185,14 @@ func Apply(style, exe, hooksDir, command string, env map[string]string) (string,
 		if err := ensureKiroRegistered(ctx, exe, hooksDir); err != nil {
 			return "", err
 		}
+		return command, nil
+	case "crush":
+		if err := ensureCrushRegistered(exe, env); err != nil {
+			return "", err
+		}
+		// A shared Crush backend would bind all MCP calls in one directory to
+		// the first managed row that started it.
+		env["CRUSH_CLIENT_SERVER"] = "0"
 		return command, nil
 	case "copilot":
 		path := filepath.Join(hooksDir, "mcp-copilot.json")

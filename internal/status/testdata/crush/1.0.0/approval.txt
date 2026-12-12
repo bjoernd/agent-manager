@@ -1,0 +1,32 @@
+
+   Charm™ CRUSH ╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱ /tmp/crush-fixture/work • 3% • ctrl+d open
+
+     ## Practical guidelines
+                    ╭──────────────────────────────────────────────────────────╮
+     1. Index the co│ Permission Required ╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱ │BY` in your
+     frequent querie│                                                          │
+     2. Prefer a few│ Tool bash                                                │ngle-column
+     indexes.       │ Path /tmp/crush-fixture/work                             │
+     3. Avoid indexi│ Desc Count words of the draft explanation                │d flags) or
+     tiny tables tha│                                                          │
+     4. Be cautious │                                                        ┃ │rts the index.
+     5. Verify with │   cat <<'EOF' | wc -w                                  │ │x is actually
+     used, and drop │   # Database Indexing                                  │ │
+                    │                                                        │ │
+     An index trades│   ## What an index is                                  │ │c reduction in
+     rows read at qu│                                                        │ │d keeping the
+     smallest set of│   An index is a separate data structure that stores a  │ │
+     EOF            │   copy of one or more table columns in sorted order,   │ │
+                    │   with each entry pointing back to the row it came     │ │
+   Requesting permis│   from. It exists for one reason: to let the database  │ │
+                    │   find rows without reading the whole table. Without   │ │
+    ╭────────────╮  │   an index, a query such as `WHERE email = '...'`      │ │
+    │ ▶ 1 Queued │ c│   forces a full table scan, meaning the engine reads   │ │
+    ╰────────────╯  │   every row and discards the ones that do not match.   │ │
+                    │                                                          │
+   > Brrrrr...      │                 Allow      Allow for Session      Deny   │
+ :::                │ ←/→ choose • enter confirm • esc deny …                  │
+ :::                ╰──────────────────────────────────────────────────────────╯
+
+  ▼ NORMAL   esc clear queue • tab focus chat • shift+tab mode • / or ctrl+p commands …
+

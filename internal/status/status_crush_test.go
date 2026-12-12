@@ -1,0 +1,103 @@
+package status
+
+import (
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+)
+
+func crushFrame(t *testing.T, name string) string {
+	t.Helper()
+	data, err := os.ReadFile(filepath.Join("testdata", "crush", "1.0.0", name+".txt"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return strings.ReplaceAll(string(data), "\r\n", "\n")
+}
+
+func TestCrushPanes(t *testing.T) {
+	engine := defaultEngine(t)
+	for _, tc := range []struct{ frame, want string }{
+		{"startup", Idle},
+		{"idle", Idle},
+		{"idle-narrow", Idle},
+		{"draft", Idle},
+		{"working", Working},
+		{"approval", Waiting},
+		{"picker", Waiting},
+		{"finished", Finished},
+		{"resumed", Idle},
+	} {
+		t.Run(tc.frame, func(t *testing.T) {
+			if got, _ := engine.Match("crush", crushFrame(t, tc.frame)); got != tc.want {
+				t.Fatalf("Match(%s) = %q want %q", tc.frame, got, tc.want)
+			}
+		})
+	}
+}
+
+func TestCrushDialogsHoldTyping(t *testing.T) {
+	engine := defaultEngine(t)
+	for frame, want := range map[string]string{"approval": Waiting, "picker": Waiting, "working": Working, "idle": "", "finished": "", "resumed": ""} {
+		if got := engine.TypingHold("crush", crushFrame(t, frame)); got != want {
+			t.Fatalf("TypingHold(%s) = %q want %q", frame, got, want)
+		}
+	}
+}
+
+func TestCrushComposer(t *testing.T) {
+	engine := defaultEngine(t)
+	for _, frame := range []string{"idle", "finished", "working", "resumed"} {
+		if draft, ok := engine.InputDraft("crush", crushFrame(t, frame)); ok || draft != "" {
+			t.Fatalf("%s draft = %q %v", frame, draft, ok)
+		}
+	}
+	if draft, ok := engine.InputDraft("crush", crushFrame(t, "draft")); !ok || draft != "draft text not sent" {
+		t.Fatalf("draft = %q %v", draft, ok)
+	}
+	if echoed, ok := engine.LastUserEcho("crush", crushFrame(t, "finished")); !ok || echoed != "Reply with exactly CRUSH_FIXTURE_OK and nothing else." {
+		t.Fatalf("echo = %q %v", echoed, ok)
+	}
+	if got, _, ok := engine.LastMessage("crush", crushFrame(t, "finished")); !ok || got != "CRUSH_FIXTURE_OK" {
+		t.Fatalf("LastMessage = %q %v", got, ok)
+	}
+}
+
+func TestCrushClosedTurnEndsOnItsReply(t *testing.T) {
+	engine := defaultEngine(t)
+	finished := crushFrame(t, "finished")
+	region, ok := engine.ActivityRegion("crush", finished)
+	if !ok {
+		t.Fatal("no activity region at the idle composer")
+	}
+	if got := engine.TurnEndedState("crush", region); got != Finished {
+		t.Fatalf("TurnEndedState = %q want finished", got)
+	}
+	asked := strings.Replace(region, "   CRUSH_FIXTURE_OK", "   Should I inspect the index?", 1)
+	if got := engine.TurnEndedState("crush", asked); got != Waiting {
+		t.Fatalf("TurnEndedState after a question = %q want waiting", got)
+	}
+	moved := strings.Replace(region, "in 3s", "in 4s", 1)
+	if engine.RegionContent("crush", moved) != engine.RegionContent("crush", region) {
+		t.Fatal("a moved turn timer changed the region content")
+	}
+}
+
+func TestCrushQuotedDialogsAndBusyFooterStayFinished(t *testing.T) {
+	engine := defaultEngine(t)
+	finished := crushFrame(t, "finished")
+	for _, quote := range []string{
+		"   │ Permission Required\n   │ Allow      Allow for Session      Deny\n   │ ←/→ choose • enter confirm • esc deny",
+		"   ▼ NORMAL   esc cancel • tab focus chat",
+		"   │ enter open • esc exit • ↑/↓ choose • ctrl+r rename • ctrl+x delete",
+	} {
+		pane := strings.Replace(finished, "CRUSH_FIXTURE_OK", quote, 1)
+		if got, _ := engine.Match("crush", pane); got != Finished {
+			t.Fatalf("quote %q = %q want finished", quote, got)
+		}
+		if got := engine.TypingHold("crush", pane); got != "" {
+			t.Fatalf("quoted typing hold = %q want none", got)
+		}
+	}
+}

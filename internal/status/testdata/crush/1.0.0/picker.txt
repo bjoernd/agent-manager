@@ -1,0 +1,32 @@
+
+   Charm™ CRUSH ╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱ /tmp/crush-fixture/work • 5% • ctrl+d open
+
+
+     An index trades extra work at write time and extra disk space for a dramatic reduction in
+     rows read ╭────────────────────────────────────────────────────────────────────╮ping the
+     smallest s│ Sessions ╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱ │
+     EOF       │                                                                    │
+               │ > Enter session name                                               │
+    WARN  Permi│                                                                    │
+               │ Exact CRUSH_FIXTURE_OK reply instruction           31 seconds ago  │
+   ◇ GLM-5.4 vi│                                                                    │────────────
+               │                                                                    │
+ │ se the bash │                                                                    │
+               │                                                                    │
+   The user wan│                                                                    │stop. Do it.
+               │                                                                    │
+   Thought for │                                                                    │
+               │                                                                    │
+   ● Bash Creat│                                                                    │
+               │                                                                    │
+     touch crus│                                                                    │
+               │                                                                    │
+   Canceled.   │                                                                    │
+               │                                                                    │
+               │ enter open • esc exit • ↑/↓ choose • ctrl+r rename • ctrl+x delete │
+   > Ready?    ╰────────────────────────────────────────────────────────────────────╯
+ :::
+ :::
+
+  ▼ NORMAL   tab focus chat • shift+tab mode • / or ctrl+p commands • ctrl+l models …
+

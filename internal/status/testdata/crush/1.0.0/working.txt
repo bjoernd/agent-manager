@@ -1,0 +1,32 @@
+
+   Charm™ CRUSH ╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱ /tmp/crush-fixture/work • 3% • ctrl+d open
+
+
+   CRUSH_FIXTURE_OK
+
+   ◇ GLM-5.4 via Z.AI in 3s • 15:47 ─────────────────────────────────────────────────────────────
+
+ │ Write a detailed 1000 word explanation of database indexing.
+
+   … (48 lines hidden) [click or space to expand]
+
+   Nearly all indexes in relational databases are B-trees, usually the variant called B+trees. A
+   B+tree is a balanced, multi-way tree:
+
+   • The root and internal nodes hold key values that act as signposts.
+   • All the actual entries live in the leaf nodes.
+   • Leaves are linked to their neighbours, so the tree can be walked in sorted order without
+   climbing back up.
+   • Every path from root to leaf has the same length.
+
+   Each node is sized to fit one disk page (typically 8 KB or 16 KB), so it holds
+
+   BD€aB8AC0d%%%f£ Thinking 10s
+
+
+   > Prrrrrrrr...
+ :::
+ :::
+
+  ▼ NORMAL   esc cancel • tab focus chat • shift+tab mode • / or ctrl+p commands • ctrl+l models …
+

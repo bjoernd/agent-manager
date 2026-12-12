@@ -650,6 +650,7 @@ var composerFrames = []composerFrame{
 	{"antigravity", "1.5.22"},
 	{"pi", "1.8.0"},
 	{"copilot", "1.0.119"},
+	{"crush", "1.0.0"},
 }
 
 // claudeNoColor holds Claude Code's composer as it draws it under NO_COLOR,
