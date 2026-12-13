@@ -41,6 +41,15 @@ func TestCrushPermissionModePlaceholdersAreNotDrafts(t *testing.T) {
 			t.Fatalf("%s draft = %q %v", frame, draft, ok)
 		}
 	}
+	for _, hint := range []string{
+		"   > Hang on...",
+		"   ! Run a shell command",
+		"   ! Run in a private terminal the agent can't see",
+	} {
+		if draft, ok := engine.InputDraft("crush", hint); ok || draft != "" {
+			t.Fatalf("%q draft = %q %v", hint, draft, ok)
+		}
+	}
 }
 
 func TestCrushSecondCancellationStaysWorking(t *testing.T) {

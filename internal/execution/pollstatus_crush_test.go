@@ -165,7 +165,6 @@ func TestCrushStatusTransitionEmitsTheAcceptedConversation(t *testing.T) {
 			if err := p.store.SetAgentSessionID(row.ID, "conv-b"); err != nil {
 				return err
 			}
-			row.AgentSessionID = "conv-b"
 		}
 		return nil
 	}

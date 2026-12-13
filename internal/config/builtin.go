@@ -711,9 +711,9 @@ prompt_mode = "send"
 mcp = "crush"
 default_status = "idle"
 activity_cutoff = "(?m)^\\s*(?:>|⏸|!|#) "
-# Crush randomizes these hints and exposes no runtime list. A generic
-# short-text pattern would mistake real drafts for hints and overwrite them.
-input_placeholder = "^(?:Ready(?:!|\\.\\.\\.|\\?| for instructions)|Working!|Working\\.\\.\\.|Brrrrr\\.\\.\\.|Prrrrrrrr\\.\\.\\.|Processing\\.\\.\\.|Thinking\\.\\.\\.|Let's plan|Go crazy|Sysadmin mode!)(?:\\s{2,}.*)?$"
+# the hint uses the theme's muted RGB pen and loses color under NO_COLOR, so
+# the wording is what tells Crush 1.0.0's empty composer from a typed draft
+input_placeholder = "^(?:Ready(?:!|\\.\\.\\.|\\?| for instructions)|Working!|Working\\.\\.\\.|Brrrrr\\.\\.\\.|Prrrrrrrr\\.\\.\\.|Processing\\.\\.\\.|Thinking\\.\\.\\.|Hang on\\.\\.\\.|Let's plan|Go crazy|Sysadmin mode!|Run (?:a shell command|in a private terminal the agent can't see))(?:\\s{2,}.*)?$"
 turn_end = "^\\s*◇ .+ in [\\dhms. ]+ • "
 chrome_line = "^\\s*◇ .+ in [\\dhms. ]+ • .*$"
 user_echo = "^ │ (.+)$"
@@ -725,7 +725,7 @@ rules = [
   { state = "waiting", pattern = "(?m)^ enter (?:finish|close)[ \\t]*$" },
   { state = "waiting", pattern = "(?m)^ enter confirm • ↑/↓ choose[ \\t]*$" },
   # A notification can cover the whole help line; the spinner stays above it.
-  { state = "working", pattern = "(?m)^\\s*\\S+\\s+[A-Z][a-z]+(?: \\d+[smh])+(?:\\s{2,}.*)?$" },
+  { state = "working", pattern = "(?m)^[ \\t]*(?:▌ )?[^\\s│▌]{10,}\\s+[A-Z][a-z]+(?: \\d+[smh])+(?:\\s{2,}.*)?$" },
 ]
 
 [tools.copilot]

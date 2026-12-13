@@ -109,6 +109,36 @@ func TestCrushPromptNamingPermissionDialogDoesNotWait(t *testing.T) {
 	}
 }
 
+func TestCrushEchoedPromptDoesNotMatchWorkingSpinner(t *testing.T) {
+	engine := defaultEngine(t)
+	resting := strings.Replace(crushFrame(t, "resumed"), "se the bash tool to run touch crush-permission-probe, then stop.", "Task 1s", 1)
+	if !strings.Contains(resting, " │ Task 1s") {
+		t.Fatal("echo replacement did not change the fixture")
+	}
+	if got, _ := engine.Match("crush", resting); got != Idle {
+		t.Fatalf("echoed Task 1s = %q want idle", got)
+	}
+	if got := engine.TypingHold("crush", resting); got != "" {
+		t.Fatalf("echoed Task 1s typing hold = %q want none", got)
+	}
+	quotedSpinner := strings.Replace(crushFrame(t, "resumed"), "se the bash tool to run touch crush-permission-probe, then stop.", "BD€aB8AC0d%%%f£ Thinking 10s", 1)
+	if got, _ := engine.Match("crush", quotedSpinner); got != Idle {
+		t.Fatalf("echoed spinner = %q want idle", got)
+	}
+	for _, spinner := range []string{
+		"   BD€aB8AC0d%%%f£ Summarizing 4s",
+		" ▌ BD€aB8AC0d%%%f£ Running 2s",
+	} {
+		pane := strings.Replace(crushFrame(t, "working"), "   BD€aB8AC0d%%%f£ Thinking 10s", spinner, 1)
+		if got, _ := engine.Match("crush", pane); got != Working {
+			t.Fatalf("spinner %q = %q want working", spinner, got)
+		}
+		if got := engine.TypingHold("crush", pane); got != Working {
+			t.Fatalf("spinner %q typing hold = %q want working", spinner, got)
+		}
+	}
+}
+
 func TestCrushQuotedDialogsAndBusyFooterStayFinished(t *testing.T) {
 	engine := defaultEngine(t)
 	finished := crushFrame(t, "finished")
