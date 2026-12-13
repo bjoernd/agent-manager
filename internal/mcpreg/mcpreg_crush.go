@@ -128,13 +128,22 @@ func crushWithoutComment(line string) string {
 		case '\\':
 			i++
 		case '\'', '"':
-			if quote == 0 {
+			switch quote {
+			case 0:
 				quote = line[i]
-			} else if quote == line[i] {
+			case line[i]:
 				quote = 0
 			}
 		case '#':
-			if quote == 0 && (i == 0 || line[i-1] == ' ' || line[i-1] == '\t') {
+			boundary := i == 0 || line[i-1] == ' ' || line[i-1] == '\t'
+			if boundary && i > 0 {
+				slashes := 0
+				for j := i - 2; j >= 0 && line[j] == '\\'; j-- {
+					slashes++
+				}
+				boundary = slashes%2 == 0
+			}
+			if quote == 0 && boundary {
 				return line[:i]
 			}
 		}

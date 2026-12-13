@@ -725,7 +725,7 @@ rules = [
   { state = "waiting", pattern = "(?m)^ enter (?:finish|close)[ \\t]*$" },
   { state = "waiting", pattern = "(?m)^ enter confirm • ↑/↓ choose[ \\t]*$" },
   # A notification can cover the whole help line; the spinner stays above it.
-  { state = "working", pattern = "(?m)^\\s*\\S+\\s+(?:Thinking|Running)(?: \\d+[smh])+(?:\\s{2,}.*)?$" },
+  { state = "working", pattern = "(?m)^\\s*\\S+\\s+[A-Z][a-z]+(?: \\d+[smh])+(?:\\s{2,}.*)?$" },
 ]
 
 [tools.copilot]

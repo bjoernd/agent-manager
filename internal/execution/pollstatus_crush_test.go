@@ -10,6 +10,7 @@ import (
 	"github.com/YoanWai/agent-manager/internal/status"
 	"github.com/YoanWai/agent-manager/internal/store"
 	"github.com/YoanWai/agent-manager/internal/testenv"
+	"github.com/YoanWai/agent-manager/internal/testfixture"
 )
 
 func TestCrushInterruptReturnsIdle(t *testing.T) {
@@ -147,7 +148,7 @@ func TestCrushStatusTransitionEmitsTheAcceptedConversation(t *testing.T) {
 	m := buildModel(t)
 	defaultEngine(t, m)
 	tool := m.cfg.Tools["crush"]
-	tool.Command = "cat"
+	tool.Command = testfixture.Cat()
 	m.cfg.Tools["crush"] = tool
 	m.poller.statusSources["crush"] = "claude-hooks"
 	createSessionOn(t, m, "crush-event", "crush", t.TempDir())
@@ -157,7 +158,17 @@ func TestCrushStatusTransitionEmitsTheAcceptedConversation(t *testing.T) {
 	testenv.Must(t, m.store.UpdateStatus(snapshot.ID, status.Idle))
 	testenv.Must(t, m.store.SetAgentSessionID(snapshot.ID, "conv-a"))
 	snapshot.AgentSessionID = "conv-a"
-	testenv.Must(t, m.store.SetAgentSessionID(snapshot.ID, "conv-b"))
+	previousFollow := followDuringPoll
+	t.Cleanup(func() { followDuringPoll = previousFollow })
+	followDuringPoll = func(p *Runner, row *store.Session, agentAlive, paneGone bool) error {
+		if row.ID == snapshot.ID {
+			if err := p.store.SetAgentSessionID(row.ID, "conv-b"); err != nil {
+				return err
+			}
+			row.AgentSessionID = "conv-b"
+		}
+		return nil
+	}
 	testenv.Must(t, os.MkdirAll(filepath.Dir(m.poller.hooks.StatusFile(snapshot.ID)), 0o755))
 	testenv.Must(t, os.WriteFile(m.poller.hooks.StatusFile(snapshot.ID), []byte("working conv-b"), 0o644))
 	rec := &lifecyclehook.Recorder{}

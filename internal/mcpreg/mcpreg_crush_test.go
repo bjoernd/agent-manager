@@ -474,6 +474,25 @@ func TestApplyCrushRejectsACommentedSessionFlag(t *testing.T) {
 	}
 }
 
+func TestApplyCrushAcceptsEscapedWhitespaceBeforeAHash(t *testing.T) {
+	config := t.TempDir()
+	path := filepath.Join(config, "crushrc")
+	original := "mcp add agent-manager --type stdio --command /opt/My\\ #Tools/agent-manager --args mcp --env AGENT_MANAGER_SESSION_ID \"${AGENT_MANAGER_SESSION_ID}\"\n"
+	if err := os.WriteFile(path, []byte(original), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := Apply("crush", "/opt/agent-manager", t.TempDir(), "crush", map[string]string{"CRUSH_GLOBAL_CONFIG": config}, t.TempDir()); err != nil {
+		t.Fatal(err)
+	}
+	data, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(data) != original {
+		t.Fatalf("escaped executable path changed: %q", data)
+	}
+}
+
 func TestApplyCrushDoesNotContinueACommentIntoARegistration(t *testing.T) {
 	config := t.TempDir()
 	path := filepath.Join(config, "crushrc")
