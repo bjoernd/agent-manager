@@ -19,6 +19,7 @@ import (
 	"github.com/YoanWai/agent-manager/internal/hooks"
 	"github.com/YoanWai/agent-manager/internal/mcpreg"
 	"github.com/YoanWai/agent-manager/internal/sessionreport"
+	"github.com/YoanWai/agent-manager/internal/status"
 	"github.com/YoanWai/agent-manager/internal/store"
 	"github.com/YoanWai/agent-manager/internal/tmux"
 	"github.com/google/uuid"
@@ -257,7 +258,7 @@ func Environment(manager *hooks.Manager, toolName string, tool config.Tool, base
 	if err := os.MkdirAll(manager.Dir(), 0o755); err != nil {
 		return "", nil, "", err
 	}
-	command, err := mcpreg.Apply(mcpreg.Style(toolName, tool.MCP), Executable(), manager.Dir(), agentCommand(baseCommand), env)
+	command, err := mcpreg.Apply(mcpreg.Style(toolName, tool.MCP), Executable(), manager.Dir(), agentCommand(baseCommand), env, cwd)
 	var timedOut *mcpreg.TimeoutError
 	if errors.As(err, &timedOut) {
 		// A CLI that stops answering must not keep the session from
@@ -277,6 +278,15 @@ func Environment(manager *hooks.Manager, toolName string, tool config.Tool, base
 		}
 	}
 	agentFile := manager.AgentFile(id)
+	if toolName == "crush" {
+		if tracksConversations {
+			if err := os.WriteFile(manager.StatusFile(id), []byte(status.Idle), 0o644); err != nil {
+				return "", nil, "", err
+			}
+			env[hooks.EnvStatusFile] = manager.StatusFile(id)
+		}
+		return asAgentProcess(agentFile, stamp, command), env, warning, nil
+	}
 	if tool.StatusSource != hooks.StatusSourceClaude {
 		return asAgentProcess(agentFile, stamp, command), env, warning, nil
 	}

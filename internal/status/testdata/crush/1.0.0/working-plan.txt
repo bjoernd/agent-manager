@@ -1,0 +1,40 @@
+
+   there, and also ls the parent dir to see if there's a repo adjacent (e.g.,  ︎/tmp/crush-plan/ ︎ might      ╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱
+   contain something like a repo that should be the working dir). Let me do both in parallel.               ╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱
+                                                                                                             Charm™                v1.0.0
+   Thought for 12s                                                                                          ▄▀▀▀▀ █▀▀▀▄ █   █ ▄▀▀▀▀ █   █
+                                                                                                            █     █▀▀▀▄ █   █ ▀▀▀▀█ █▀▀▀█
+   ✓ Glob **/* (path=/tmp/crush-plan/work)                                                                   ▀▀▀▀ ▀   ▀  ▀▀▀  ▀▀▀▀  ▀   ▀
+                                                                                                            ╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱
+      No files found
+                                                                                                            1000 word monolith to
+   × List /tmp/crush-plan                                                                                   services migration plan
+
+    WARN  Permission denied.                                                                                /tmp/crush-plan/work
+
+   ◇ GLM-5.4 via Z.AI in 43s • 19:01 ────────────────────────────────────────────────────────────────────   ◇ GLM-5.4 via Z.AI
+                                                                                                              Reasoning Max
+ │ Without using any tools, write a detailed 1000 word plan for migrating a monolith to services.             0% (8.6K) $0.02
+
+   … (102 lines hidden) [click or space to expand]                                                          Modified Files ──────────────
+
+                                                                                                            None
+   Total ~1100. Need to be tight. Let me write it carefully and count.
+                                                                                                            LSPs ────────────────────────
+   The Critical Files section: "listing the 3-5 files most critical for implementing the plan". With no
+   codebase, I'll list the artifacts the plan creates, with descriptive names, noting they're new because   None
+   the workspace is empty. Let me choose 5:
+                                                                                                            MCPs ────────────────────────
+   1.  ︎gateway/routes.yaml ︎ — the strangler routing table: the single switch that maps each route to
+   monolith or service; every extraction step ends with a change here.                                      ● agent-manager 30 tools
+   2.  ︎services/<service>/openapi.yaml ︎ (or contract) — the public API contract                             ● imap 40 tools
+
+   ()&2$&3BD%@a2b) Thinking 23s                                                                             Skills ──────────────────────
+
+                                                                                                            ● Commit Message
+  ⏸  Working!                                                                                               ● Create Skill
+ :::                                                                                                        ● Design Review
+ :::                                                                                                        ● Plan Feature
+                                                                                                            ● artifact-emulator
+  ▼ PLAN   esc cancel • tab focus chat • shift+tab mode • / or ctrl+p commands • ctrl+l models …            ● built-in-browser
+

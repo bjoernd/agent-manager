@@ -701,9 +701,8 @@ rules = [
 [tools.crush]
 command = "crush"
 minimum_version = "1.0.0"
-session_report = "none"
-# Crush mints the session UUID. The capturer reads it from session list --json.
-session_store = "crush"
+session_report = "crush"
+status_source = "claude-hooks"
 resume_by_id_command = "crush --session {id}"
 revive_command = "crush --continue"
 # Interactive Crush takes no positional startup prompt or model flags. Submit
@@ -711,17 +710,20 @@ revive_command = "crush --continue"
 prompt_mode = "send"
 mcp = "crush"
 default_status = "idle"
-activity_cutoff = "(?m)^\\s*> "
-input_placeholder = "^(?:Ready(?:!|\\.\\.\\.|\\?| for instructions)|Working!|Working\\.\\.\\.|Brrrrr\\.\\.\\.|Prrrrrrrr\\.\\.\\.|Processing\\.\\.\\.|Thinking\\.\\.\\.)$"
+activity_cutoff = "(?m)^\\s*(?:>|⏸|!|#) "
+input_placeholder = "^(?:Ready(?:!|\\.\\.\\.|\\?| for instructions)|Working!|Working\\.\\.\\.|Brrrrr\\.\\.\\.|Prrrrrrrr\\.\\.\\.|Processing\\.\\.\\.|Thinking\\.\\.\\.|Let's plan|Go crazy|Sysadmin mode!)(?:\\s{2,}.*)?$"
 turn_end = "^\\s*◇ .+ in [\\dhms. ]+ • "
 chrome_line = "^\\s*◇ .+ in [\\dhms. ]+ • .*$"
 user_echo = "^ │ (.+)$"
-# The stable running signal is the footer below the composer; the placeholder
-# and spinner text above it are randomized.
-busy_footer = "(?m)^\\s*▼ NORMAL\\s+esc (?:cancel|clear queue)\\b"
 rules = [
   { state = "waiting", pattern = "(?m)^[^\\n]*│ Permission Required\\b" },
-  { state = "waiting", pattern = "(?m)^\\s*│ enter open • esc exit • ↑/↓ choose\\b" },
+  { state = "waiting", pattern = "(?m)^\\s*│? ?enter (?:confirm|open(?: in browser| browser)?|submit(?: code)?|accept|toggle|create|save(?: & continue)?|finish|next) • esc (?:exit|cancel)\\b" },
+  { state = "waiting", pattern = "(?m)^\\s*▲ (?:NORMAL|PLAN|YOLO|SYSADMIN)\\s+enter switch • d set default • esc close\\b" },
+  { state = "waiting", pattern = "(?m)^\\s*▼ (?:NORMAL|PLAN|YOLO|SYSADMIN)\\s+\\[ prev tab\\b" },
+  { state = "waiting", pattern = "(?m)^ enter (?:finish|close)[ \\t]*$" },
+  { state = "waiting", pattern = "(?m)^ enter confirm • ↑/↓ choose[ \\t]*$" },
+  # A notification can cover the whole help line; the spinner stays above it.
+  { state = "working", pattern = "(?m)^\\s*\\S+\\s+(?:Thinking|Running)(?: \\d+[smh])+(?:\\s{2,}.*)?$" },
 ]
 
 [tools.copilot]

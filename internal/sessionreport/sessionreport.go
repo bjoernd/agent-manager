@@ -1,8 +1,8 @@
 // Package sessionreport wires each launch so the running agent reports every
 // conversation it switches to, and a revive resumes the conversation the
 // agent was on rather than the one it launched with. A CLI is wired through
-// a launch flag or environment variable naming a file in the manager's own
-// hooks directory, never through a file the user or the CLI owns. The style
+// a launch flag, environment variable, or the CLI's documented global
+// configuration. The style
 // name is also the tool name a report carries, which the store matches
 // against the session's row. Muse, Grok, Antigravity and Hermes have no such
 // flag; the conversation package reads what they keep instead.
@@ -26,7 +26,7 @@ const (
 )
 
 // Styles lists every value session_report accepts.
-var Styles = []string{StyleClaude, "pi", "omp", "opencode", "command-code", "codex", "gemini", "muse", "grok", "antigravity", "hermes", "copilot", StyleNone}
+var Styles = []string{StyleClaude, "pi", "omp", "opencode", "command-code", "codex", "gemini", "muse", "grok", "antigravity", "hermes", "copilot", "crush", StyleNone}
 
 // HookCommand is the command a hook-config CLI runs: it reads the hook's JSON
 // input on stdin and reports the string field key. exec makes the CLI that
@@ -70,6 +70,8 @@ func Apply(style string, target Target, command string, env map[string]string) (
 		return command + codexHooks(target.Exe), nil
 	case "copilot":
 		return withCopilotPlugin(target.Exe, target.HooksDir, command)
+	case "crush":
+		return command, ensureCrushReporting(target, env)
 	case "gemini":
 		return wireGemini(target, command, env)
 	default:

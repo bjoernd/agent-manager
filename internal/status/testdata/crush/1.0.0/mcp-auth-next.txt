@@ -1,0 +1,7 @@
+MCP Authentication
+
+Authentication successful!
+
+Another server is waiting for authentication.
+
+enter next • esc exit

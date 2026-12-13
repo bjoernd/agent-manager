@@ -1,0 +1,40 @@
+
+ │ Reply with exactly DIALOG_OK and nothing else.                                                           ╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱
+                                                                                                            ╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱
+   Reply with exactly DIALOG_OK and nothing else.                                                            Charm™                v1.0.0
+                                                                                                            ▄▀▀▀▀ █▀▀▀▄ █   █ ▄▀▀▀▀ █   █
+   Thought for 1s                                                                                           █     █▀▀▀▄ █   █ ▀▀▀▀█ █▀▀▀█
+                                                                                                             ▀▀▀▀ ▀   ▀  ▀▀▀  ▀▀▀▀  ▀   ▀
+   DIALOG_OK                                                                                                ╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱
+
+   ◇ GLM-5.4 via Z.AI in 4s • 18:06╭────────────────────────────────────────────────────────────────────╮   Generate title for DIALOG_OK
+                                   │ Sessions ╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱ │   content
+                                   │                                                                    │
+                                   │ Rename this session?                                               │   /tmp/crush-dialogs/work
+                                   │                                                                    │
+                                   │ Generate title for DIALOG_OK content                               │   ◇ GLM-5.4 via Z.AI
+                                   │                                                                    │     Reasoning Max
+                                   │                                                                    │     4% (45.3K) $0.07
+                                   │                                                                    │
+                                   │                                                                    │   Modified Files ──────────────
+                                   │                                                                    │
+                                   │                                                                    │   None
+                                   │                                                                    │
+                                   │                                                                    │   LSPs ────────────────────────
+                                   │                                                                    │
+                                   │                                                                    │   None
+                                   │                                                                    │
+                                   │                                                                    │   MCPs ────────────────────────
+                                   │                                                                    │
+                                   │                                                                    │   ● agent-manager 30 tools
+                                   │ enter confirm • esc cancel                                         │   ● imap 40 tools
+                                   ╰────────────────────────────────────────────────────────────────────╯
+                                                                                                            Skills ──────────────────────
+
+                                                                                                            ● Commit Message
+   > Ready...                                                                                               ● Create Skill
+ :::                                                                                                        ● Design Review
+ :::                                                                                                        ● Plan Feature
+                                                                                                            ● artifact-emulator
+  ▼ NORMAL   tab focus chat • shift+tab mode • / or ctrl+p commands • ctrl+l models …                       ● built-in-browser
+

@@ -26,6 +26,8 @@ func TestCrushPanes(t *testing.T) {
 		{"working", Working},
 		{"approval", Waiting},
 		{"picker", Waiting},
+		{"model-picker", Waiting},
+		{"commands", Waiting},
 		{"finished", Finished},
 		{"resumed", Idle},
 	} {
@@ -39,7 +41,7 @@ func TestCrushPanes(t *testing.T) {
 
 func TestCrushDialogsHoldTyping(t *testing.T) {
 	engine := defaultEngine(t)
-	for frame, want := range map[string]string{"approval": Waiting, "picker": Waiting, "working": Working, "idle": "", "finished": "", "resumed": ""} {
+	for frame, want := range map[string]string{"approval": Waiting, "picker": Waiting, "model-picker": Waiting, "commands": Waiting, "working": Working, "idle": "", "finished": "", "resumed": ""} {
 		if got := engine.TypingHold("crush", crushFrame(t, frame)); got != want {
 			t.Fatalf("TypingHold(%s) = %q want %q", frame, got, want)
 		}

@@ -18,13 +18,20 @@ const crushMCPBegin = "# Begin agent-manager MCP registration"
 const crushMCPEnd = "# End agent-manager MCP registration"
 
 var crushManualRegistration = regexp.MustCompile(`(?m)^\s*mcp\s+add\s+agent-manager(?:\s|$)`)
+var crushSessionForwarding = regexp.MustCompile(`--env\s+AGENT_MANAGER_SESSION_ID\s+"?\$\{?AGENT_MANAGER_SESSION_ID\}?"?`)
 
-func crushConfigPath(env map[string]string) (string, error) {
+func crushConfigPath(env map[string]string, cwd ...string) (string, error) {
+	resolve := func(dir string) string {
+		if len(cwd) > 0 && !filepath.IsAbs(dir) {
+			return filepath.Join(cwd[0], dir)
+		}
+		return dir
+	}
 	if dir := crushEnvironment(env, "CRUSH_GLOBAL_CONFIG"); dir != "" {
-		return filepath.Join(dir, "crushrc"), nil
+		return filepath.Join(resolve(dir), "crushrc"), nil
 	}
 	if dir := crushEnvironment(env, "XDG_CONFIG_HOME"); dir != "" {
-		return filepath.Join(dir, "crush", "crushrc"), nil
+		return filepath.Join(resolve(dir), "crush", "crushrc"), nil
 	}
 	homeVariable := "HOME"
 	if runtime.GOOS == "windows" {
@@ -38,7 +45,7 @@ func crushConfigPath(env map[string]string) (string, error) {
 			return "", err
 		}
 	}
-	return filepath.Join(home, ".config", "crush", "crushrc"), nil
+	return filepath.Join(resolve(home), ".config", "crush", "crushrc"), nil
 }
 
 func crushEnvironment(env map[string]string, key string) string {
@@ -52,17 +59,26 @@ func crushEnvironment(env map[string]string, key string) string {
 
 // Crush reads MCP declarations from Bash configuration. The managed block
 // expands the session id at launch rather than persisting the first row's id.
-func ensureCrushRegistered(exe string, env map[string]string) error {
-	path, err := crushConfigPath(env)
+func ensureCrushRegistered(exe string, env map[string]string, cwd ...string) error {
+	path, err := crushConfigPath(env, cwd...)
 	if err != nil {
 		return err
 	}
 	// Atomic replacement must update a dotfiles symlink's target, not the link.
-	if resolved, err := filepath.EvalSymlinks(path); err == nil {
+	if info, err := os.Lstat(path); err == nil && info.Mode()&os.ModeSymlink != 0 {
+		resolved, err := filepath.EvalSymlinks(path)
+		if err != nil {
+			return fmt.Errorf("crush configuration %s: %w", path, err)
+		}
 		path = resolved
-	} else if !errors.Is(err, fs.ErrNotExist) {
+	} else if err != nil && !errors.Is(err, fs.ErrNotExist) {
 		return err
 	}
+	unlock, err := atomicfile.Lock(path)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = unlock() }()
 	perm := os.FileMode(0o600)
 	data, err := os.ReadFile(path)
 	switch {
@@ -81,7 +97,46 @@ func ensureCrushRegistered(exe string, env map[string]string) error {
 	if err != nil {
 		return fmt.Errorf("crush configuration %s: %w", path, err)
 	}
+	if err := validateCrushManualEntries(data); err != nil {
+		return fmt.Errorf("crush configuration %s: %w", path, err)
+	}
 	return atomicfile.WriteIfChanged(path, updated, perm)
+}
+
+func validateCrushManualEntries(data []byte) error {
+	entries := crushManualEntries(data)
+	if len(entries) > 1 {
+		return errors.New("multiple agent-manager MCP entries found; keep only one")
+	}
+	managed := strings.Count(string(data), crushMCPBegin) == 1
+	for _, entry := range entries {
+		if !crushSessionForwarding.MatchString(entry) {
+			return errors.New("the agent-manager MCP entry must forward AGENT_MANAGER_SESSION_ID; replace it with the managed block")
+		}
+		if managed {
+			return errors.New("a manual agent-manager MCP entry coexists with the managed block; remove one declaration")
+		}
+	}
+	return nil
+}
+
+func crushManualEntries(data []byte) []string {
+	var entries []string
+	managed := false
+	for _, line := range strings.Split(string(data), "\n") {
+		switch line {
+		case crushMCPBegin:
+			managed = true
+			continue
+		case crushMCPEnd:
+			managed = false
+			continue
+		}
+		if !managed && crushManualRegistration.MatchString(line) {
+			entries = append(entries, line)
+		}
+	}
+	return entries
 }
 
 func crushrcWithServer(data []byte, exe string) ([]byte, error) {
@@ -99,7 +154,7 @@ func crushrcWithServer(data []byte, exe string) ([]byte, error) {
 		}
 		return []byte(text[:start] + block + text[stop+len(crushMCPEnd):]), nil
 	}
-	if crushManualRegistration.MatchString(text) {
+	if len(crushManualEntries(data)) > 0 {
 		return data, nil
 	}
 	if text != "" && !strings.HasSuffix(text, "\n") {

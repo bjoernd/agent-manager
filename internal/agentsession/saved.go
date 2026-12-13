@@ -83,12 +83,19 @@ type Launch struct {
 func Saved(sessionStore, sessionReport, id string, launch Launch) (bool, error) {
 	// These tools list their conversations through their own CLI, whose
 	// failure the user needs to read.
-	if sessionStore == "opencode" || sessionStore == "kiro" || sessionStore == "crush" {
+	if sessionStore == "opencode" || sessionStore == "kiro" {
 		snapshot, err := snapshotListed(sessionStore, launch.Cwd, launch.Env)
 		if err != nil {
 			return false, fmt.Errorf("cannot read the conversations %s saved: %w", sessionStore, err)
 		}
 		_, saved := snapshot[id]
+		return saved, nil
+	}
+	if sessionStore == "" && sessionReport == "crush" {
+		saved, err := crushSaved(id, launch)
+		if err != nil {
+			return false, fmt.Errorf("cannot read the conversations crush saved: %w", err)
+		}
 		return saved, nil
 	}
 	if sessionStore != "" {

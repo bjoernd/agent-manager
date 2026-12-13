@@ -70,7 +70,7 @@ type Tool struct {
 	// SessionStore names the built-in capturer that reads back the id a tool
 	// minted itself when it has no SessionIDFlag ("codex", "opencode",
 	// "gemini", "hermes", "command-code", "muse", "antigravity", "omp", "cursor"
-	// "kiro" or "crush").
+	// or "kiro").
 	SessionStore string `toml:"session_store"`
 	// MCP picks how the agent-manager MCP server is registered into this
 	// tool's sessions: "claude", "codex", "opencode", "grok", "gemini",
@@ -81,7 +81,7 @@ type Tool struct {
 	// SessionReport names how the manager learns each conversation the
 	// running agent switches to, so revive resumes the one it was on: the
 	// agent reports it ("claude", "pi", "omp", "opencode", "command-code",
-	// "codex", "gemini", "copilot"), or the manager reads it from what the CLI keeps
+	// "codex", "gemini", "copilot", "crush"), or the manager reads it from what the CLI keeps
 	// ("muse", "grok", "antigravity", "hermes"). "none" keeps the id
 	// captured at launch.
 	SessionReport  string `toml:"session_report"`

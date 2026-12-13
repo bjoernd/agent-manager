@@ -157,6 +157,14 @@ func TestCrushConfigPathFollowsTheLaunchEnvironment(t *testing.T) {
 	if want := filepath.Join(home, ".config", "crush", "crushrc"); path != want {
 		t.Fatalf("home path = %q want %q", path, want)
 	}
+	cwd := t.TempDir()
+	path, err = crushConfigPath(map[string]string{homeVariable: "relative-home"}, cwd)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := filepath.Join(cwd, "relative-home", ".config", "crush", "crushrc"); path != want {
+		t.Fatalf("relative home path = %q want %q", path, want)
+	}
 }
 
 func TestApplyCrushRefusesBrokenManagedMarkers(t *testing.T) {
@@ -182,7 +190,7 @@ func TestApplyCrushRefusesBrokenManagedMarkers(t *testing.T) {
 func TestApplyCrushLeavesAManualRegistrationAlone(t *testing.T) {
 	config := t.TempDir()
 	path := filepath.Join(config, "crushrc")
-	original := "mcp add agent-manager --type stdio --command /opt/agent-manager --args mcp\n"
+	original := "mcp add agent-manager --type stdio --command /opt/agent-manager --args mcp --env AGENT_MANAGER_SESSION_ID \"${AGENT_MANAGER_SESSION_ID}\"\n"
 	if err := os.WriteFile(path, []byte(original), 0o600); err != nil {
 		t.Fatal(err)
 	}
@@ -195,6 +203,155 @@ func TestApplyCrushLeavesAManualRegistrationAlone(t *testing.T) {
 	}
 	if string(data) != original {
 		t.Fatalf("manual registration changed: %q", data)
+	}
+}
+
+func TestApplyCrushResolvesRelativeConfigInTheSessionDirectory(t *testing.T) {
+	cwd := t.TempDir()
+	managerCwd := t.TempDir()
+	t.Chdir(managerCwd)
+	env := map[string]string{"CRUSH_GLOBAL_CONFIG": "relative-config"}
+	if _, err := Apply("crush", "/opt/agent-manager", t.TempDir(), "crush", env, cwd); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(filepath.Join(cwd, "relative-config", "crushrc")); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(filepath.Join(managerCwd, "relative-config", "crushrc")); !os.IsNotExist(err) {
+		t.Fatalf("registration wrote under the manager cwd: %v", err)
+	}
+}
+
+func TestApplyCrushRefusesADanglingConfigSymlink(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("symlink creation requires privileges on Windows")
+	}
+	config := t.TempDir()
+	target := filepath.Join(t.TempDir(), "missing-crushrc")
+	path := filepath.Join(config, "crushrc")
+	if err := os.Symlink(target, path); err != nil {
+		t.Fatal(err)
+	}
+	_, err := Apply("crush", "/opt/agent-manager", t.TempDir(), "crush", map[string]string{"CRUSH_GLOBAL_CONFIG": config})
+	if err == nil {
+		t.Fatal("a dangling crushrc symlink was replaced")
+	}
+	info, lstatErr := os.Lstat(path)
+	if lstatErr != nil {
+		t.Fatal(lstatErr)
+	}
+	if info.Mode()&os.ModeSymlink == 0 {
+		t.Fatal("crushrc symlink was replaced")
+	}
+	if _, statErr := os.Stat(target); !os.IsNotExist(statErr) {
+		t.Fatalf("dangling target was created: %v", statErr)
+	}
+}
+
+func TestApplyCrushRefusesManualRegistrationWithoutSessionForwarding(t *testing.T) {
+	config := t.TempDir()
+	path := filepath.Join(config, "crushrc")
+	original := "mcp add agent-manager --type stdio --command /opt/agent-manager --args mcp\n"
+	if err := os.WriteFile(path, []byte(original), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	_, err := Apply("crush", "/opt/agent-manager", t.TempDir(), "crush", map[string]string{"CRUSH_GLOBAL_CONFIG": config})
+	if err == nil || !strings.Contains(err.Error(), "AGENT_MANAGER_SESSION_ID") {
+		t.Fatalf("err = %v", err)
+	}
+	data, readErr := os.ReadFile(path)
+	if readErr != nil {
+		t.Fatal(readErr)
+	}
+	if string(data) != original {
+		t.Fatalf("manual registration changed: %q", data)
+	}
+}
+
+func TestApplyCrushRejectsManualRegistrationWithoutForwardingEvenWhenManagedBlockExists(t *testing.T) {
+	config := t.TempDir()
+	path := filepath.Join(config, "crushrc")
+	original := "# Begin agent-manager MCP registration\n" +
+		"mcp add agent-manager --type stdio --command '/opt/agent-manager' --args mcp --env AGENT_MANAGER_SESSION_ID \"${AGENT_MANAGER_SESSION_ID}\"\n" +
+		"# End agent-manager MCP registration\n" +
+		"mcp add agent-manager --type stdio --command /opt/agent-manager --args mcp\n"
+	if err := os.WriteFile(path, []byte(original), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	_, err := Apply("crush", "/opt/agent-manager", t.TempDir(), "crush", map[string]string{"CRUSH_GLOBAL_CONFIG": config})
+	if err == nil || !strings.Contains(err.Error(), "AGENT_MANAGER_SESSION_ID") {
+		t.Fatalf("err = %v", err)
+	}
+	data, readErr := os.ReadFile(path)
+	if readErr != nil {
+		t.Fatal(readErr)
+	}
+	if string(data) != original {
+		t.Fatalf("configuration changed: %q", data)
+	}
+}
+
+func TestApplyCrushRejectsDuplicateManualRegistration(t *testing.T) {
+	config := t.TempDir()
+	path := filepath.Join(config, "crushrc")
+	original := "# Begin agent-manager MCP registration\n" +
+		"mcp add agent-manager --type stdio --command '/opt/agent-manager' --args mcp --env AGENT_MANAGER_SESSION_ID \"${AGENT_MANAGER_SESSION_ID}\"\n" +
+		"# End agent-manager MCP registration\n" +
+		"mcp add agent-manager --type stdio --command /opt/agent-manager --args mcp --env AGENT_MANAGER_SESSION_ID \"${AGENT_MANAGER_SESSION_ID}\"\n"
+	if err := os.WriteFile(path, []byte(original), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	_, err := Apply("crush", "/opt/agent-manager", t.TempDir(), "crush", map[string]string{"CRUSH_GLOBAL_CONFIG": config})
+	if err == nil || !strings.Contains(err.Error(), "managed block") {
+		t.Fatalf("err = %v", err)
+	}
+	data, readErr := os.ReadFile(path)
+	if readErr != nil {
+		t.Fatal(readErr)
+	}
+	if string(data) != original {
+		t.Fatalf("configuration changed: %q", data)
+	}
+}
+
+func TestApplyCrushRejectsMultipleValidManualRegistrations(t *testing.T) {
+	config := t.TempDir()
+	path := filepath.Join(config, "crushrc")
+	entry := "mcp add agent-manager --type stdio --command /opt/agent-manager --args mcp --env AGENT_MANAGER_SESSION_ID \"${AGENT_MANAGER_SESSION_ID}\"\n"
+	original := entry + entry
+	if err := os.WriteFile(path, []byte(original), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	_, err := Apply("crush", "/opt/agent-manager", t.TempDir(), "crush", map[string]string{"CRUSH_GLOBAL_CONFIG": config})
+	if err == nil || !strings.Contains(err.Error(), "multiple") {
+		t.Fatalf("err = %v", err)
+	}
+	data, readErr := os.ReadFile(path)
+	if readErr != nil {
+		t.Fatal(readErr)
+	}
+	if string(data) != original {
+		t.Fatalf("configuration changed: %q", data)
+	}
+}
+
+func TestApplyCrushRejectsMultilineManualRegistrationWithoutForwarding(t *testing.T) {
+	config := t.TempDir()
+	path := filepath.Join(config, "crushrc")
+	original := "mcp add agent-manager \\\n  --type stdio --command /opt/agent-manager --args mcp\n"
+	if err := os.WriteFile(path, []byte(original), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	_, err := Apply("crush", "/opt/agent-manager", t.TempDir(), "crush", map[string]string{"CRUSH_GLOBAL_CONFIG": config})
+	if err == nil || !strings.Contains(err.Error(), "AGENT_MANAGER_SESSION_ID") {
+		t.Fatalf("err = %v", err)
+	}
+	data, readErr := os.ReadFile(path)
+	if readErr != nil {
+		t.Fatal(readErr)
+	}
+	if string(data) != original {
+		t.Fatalf("configuration changed: %q", data)
 	}
 }
 

@@ -1,0 +1,40 @@
+
+                                                                                                            ╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱
+   Every index must be updated when rows are inserted, deleted, or modified, so each additional index       ╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱
+   slows down writes and consumes disk space. Indexes also become fragmented and their statistics go         Charm™                v1.0.0
+   stale as data changes, which is why databases offer rebuilds and statistics refreshes.                   ▄▀▀▀▀ █▀▀▀▄ █   █ ▄▀▀▀▀ █   █
+                                                                                                            █     █▀▀▀▄ █   █ ▀▀▀▀█ █▀▀▀█
+   ## Practical Guidance                                                                                     ▀▀▀▀ ▀   ▀  ▀▀▀  ▀▀▀▀  ▀   ▀
+                                                                                                            ╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱
+   Index the columns used in  ︎WHERE ︎,  ︎JOIN ︎, and  ︎ORDER BY ︎ clauses, and favor composite indexes that
+   match real query shapes over many single-column ones. Check plans with  ︎EXPLAIN ︎ to confirm an index     Generate title for DIALOG_OK
+   is actually used, and remove indexes that never appear in plans. Indexing is a trade of write speed      content
+   and space for read speed, so the right set of indexes is determined by your actual workload, measured
+   rather than guessed.                                                                                     /tmp/crush-dialogs/work
+
+   ◇ GLM-5.4 via Z.AI in 44s • 18:54 ────────────────────────────────────────────────────────────────────   ◇ GLM-5.4 via Z.AI
+                                                                                                              Reasoning Max
+ │ Write a detailed 2000 word explanation of garbage collection.                                              4% (48.8K) $0.15
+
+   … (110 lines hidden) [click or space to expand]                                                          Modified Files ──────────────
+
+   garbage. A collector that must touch 50 MB of live objects takes similar time whether it runs among      None
+   500 MB or 5 GB of garbage. This is why "collect less often" is often a performance win: with a bigger
+   heap, each cycle reclaims more garbage for the same marking work.                                        LSPs ────────────────────────
+
+   Section total: ~320                                                                                      None
+
+   ## Generational Collection                                                                               MCPs ────────────────────────
+
+   (paragraph 1, ~75 words) Programs share a strong statistical pattern called the weak generational        ● agent-manager 30 tools
+   hypothesis: most objects die young. Temporary strings, iterators, boxed values, and request              ● imap 40 tools
+
+   c635^#910^€+0!* Thinking 20s                                                                             Skills ──────────────────────
+
+                                                                                                            ● Commit Message
+  !  Go crazy                                                                                               ● Create Skill
+ :::                                                                                                        ● Design Review
+ :::                                                                                                        ● Plan Feature
+                                                                                                            ● artifact-emulator
+  ▼ YOLO   esc cancel • tab focus chat • shift+tab mode • / or ctrl+p commands • ctrl+l models …            ● built-in-browser
+

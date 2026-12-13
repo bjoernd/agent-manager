@@ -1,0 +1,40 @@
+
+ │ Reply with exactly DIALOG_OK and nothing else.                                                           ╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱
+                                                                                                            ╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱
+   Reply with exactly DIALOG_OK and nothing else.                                                            Charm™                v1.0.0
+                                                                                                            ▄▀▀▀▀ █▀▀▀▄ █   █ ▄▀▀▀▀ █   █
+   Thought for 1s                                                                                           █     █▀▀▀▄ █   █ ▀▀▀▀█ █▀▀▀█
+                                                                                                             ▀▀▀▀ ▀   ▀  ▀▀▀  ▀▀▀▀  ▀   ▀
+   DIALOG_OK                                                                                                ╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱
+
+   ◇ GLM-5.4 via Z.AI in 4s • 18:06 ─────────────────────────────────────────────────────────────────────   Generate title for DIALOG_OK
+                                                                                                            content
+
+                                                                                                            /tmp/crush-dialogs/work
+
+                                                                                                            ◇ GLM-5.4 via Z.AI
+                                                                                                              Reasoning Max
+                                                                                                              4% (45.3K) $0.07
+
+                                                                                                            Modified Files ──────────────
+
+                                                                                                            None
+
+                                                                                                            LSPs ────────────────────────
+
+                                                                                                            None
+
+ ╭─ Mode ───────────────────────────────────────────────────────╮                                           MCPs ────────────────────────
+ │                                                              │
+ │   NORMAL MODE                                             1  │                                           ● agent-manager 30 tools
+ │   Prompts before making edits and running commands.          │                                           ● imap 40 tools
+ │   PLAN MODE                                               2  │
+ │   Plans work with you before writing code.                   │                                           Skills ──────────────────────
+ │ ▌ YOLO MODE ✓                                             3  │
+ │ ▌ Never asks for permission, but blocks dangerous commands.  │                                           ● Commit Message
+ │   SYSADMIN MODE                                           4  │                                           ● Create Skill
+ │   Never asks for permission. Blocks nothing. Use carefully.  │                                           ● Design Review
+ │                                                              │                                           ● Plan Feature
+ ╰──────────────────────────────────────────────────────────────╯                                           ● artifact-emulator
+  ▲ YOLO   enter switch • d set default • esc close • ↑/↓ choose • 1-4 pick                                 ● built-in-browser
+

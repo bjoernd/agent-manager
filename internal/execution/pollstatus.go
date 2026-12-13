@@ -75,7 +75,7 @@ func (p *Runner) paneVerdict(sess store.Session, pane string, agentAlive bool, p
 			if err := p.hooks.Remove(sess.ID); err != nil {
 				return "", err
 			}
-		} else if report, ok := p.hooks.Read(sess.ID); ok && report.State != hooks.Submitted {
+		} else if report, ok := p.hooks.Read(sess.ID); ok && report.State != hooks.Submitted && (report.ConversationID == "" || report.ConversationID == sess.AgentSessionID) {
 			// A submit can be turned away by a hook, which leaves nothing
 			// after it, so the pane decides until a turn event lands.
 			return p.applyHookStatus(sess, text, report.State), nil
@@ -204,6 +204,11 @@ func (p *Runner) applyHookStatus(sess store.Session, text, hookStatus string) st
 			return status.Idle
 		}
 	case status.Working:
+		if sess.Tool == "crush" && paneStatus == status.Finished && !sess.AgentLaunchedAt.IsZero() {
+			// A summary from the revived conversation must not outrank the
+			// native TurnStart that began a new turn in this launch.
+			return status.Working
+		}
 		if p.atRest(sess.Tool, text, paneStatus, matched) && p.engine.Interrupted(sess.Tool, text) {
 			return status.Idle
 		}

@@ -14,8 +14,8 @@ func TestCrushDefaults(t *testing.T) {
 	if tool.Command != "crush" || tool.MinimumVersion != "1.0.0" {
 		t.Fatalf("Crush launch = %q, minimum version %q", tool.Command, tool.MinimumVersion)
 	}
-	if tool.SessionReport != "none" || tool.SessionStore != "crush" {
-		t.Fatalf("Crush conversation tracking = report %q, store %q", tool.SessionReport, tool.SessionStore)
+	if tool.SessionReport != "crush" || tool.SessionStore != "" || tool.StatusSource != "claude-hooks" {
+		t.Fatalf("Crush conversation tracking = report %q, store %q, status source %q", tool.SessionReport, tool.SessionStore, tool.StatusSource)
 	}
 	if tool.ResumeByIDCommand != "crush --session {id}" || tool.ReviveCommand != "crush --continue" {
 		t.Fatalf("Crush resume = %q, fallback %q", tool.ResumeByIDCommand, tool.ReviveCommand)

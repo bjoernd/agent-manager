@@ -519,6 +519,35 @@ func TestAssembleCarriesTheDirectiveOverAPastedImagePath(t *testing.T) {
 	}
 }
 
+func TestCrushLaunchStartsWithIdleHookStatus(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("fake crush executable is a shell script")
+	}
+	bin := t.TempDir()
+	script := "#!/bin/sh\nif [ \"$1\" = --version ]; then echo 'crush version v1.0.0'; exit 0; fi\nexec sleep 30\n"
+	testenv.Must(t, os.WriteFile(filepath.Join(bin, "crush"), []byte(script), 0o755))
+	t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
+	t.Setenv("CRUSH_GLOBAL_CONFIG", t.TempDir())
+	cfg, err := config.Default()
+	testenv.Must(t, err)
+	tool := cfg.Tools["crush"]
+	manager := hooks.NewManager(t.TempDir())
+	command, env, _, err := Environment(manager, "crush", tool, tool.Command, "abcd1234", t.TempDir(), time.Time{}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if command != agentLaunch(manager, "crush") {
+		t.Fatalf("command = %q, want no Claude settings flag", command)
+	}
+	data, err := os.ReadFile(env["AGENT_MANAGER_STATUS_FILE"])
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(data) != "idle" {
+		t.Fatalf("initial status = %q want idle", data)
+	}
+}
+
 func TestMuseLaunchAndRevive(t *testing.T) {
 	cfg, err := config.Default()
 	testenv.Must(t, err)

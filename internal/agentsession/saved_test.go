@@ -266,12 +266,12 @@ func TestSavedKiroSessionList(t *testing.T) {
 	}
 }
 
-func TestSavedCrushSessionList(t *testing.T) {
+func TestSavedCrushSessionShow(t *testing.T) {
 	if runtime.GOOS == "windows" {
 		t.Skip("the stand-in executable is a POSIX script")
 	}
 	cwd := resolvePath(t.TempDir())
-	list := `[{"uuid":"49b59614-8228-4eeb-a62c-ea3a752ef61f","created":"2026-12-12T14:30:54Z","modified":"2026-12-12T14:31:31Z"}]`
+	const id = "49b59614-8228-4eeb-a62c-ea3a752ef61f"
 	for _, tc := range []struct {
 		name, stdout, stderr string
 		exit                 int
@@ -280,29 +280,35 @@ func TestSavedCrushSessionList(t *testing.T) {
 		omit                 []string
 	}{
 		{
+			name: "saved with warning", exit: 0, stderr: "warning from wrapper",
+			stdout:    `{"meta":{"id":"e14bb1a9ae08ef12","uuid":"` + id + `","title":"test"}}`,
+			wantSaved: true,
+		},
+		{
+			name: "missing conversation", exit: 1,
+			stdout: "session not found: " + id,
+		},
+		{
 			name: "read failure", exit: 2,
 			stderr:    "missing proxy token=token-secret password: password-secret https://user:pass@host/",
-			wantError: []string{"crush session list --json", "exit status 2", "missing proxy", "[REDACTED]"},
+			wantError: []string{"crush session show", "exit status 2", "missing proxy", "[REDACTED]"},
 			omit:      []string{"token-secret", "password-secret", "user:pass"},
 		},
 		{
 			name:      "invalid JSON",
 			stdout:    "START-OF-OUTPUT" + strings.Repeat("noise ", 200) + "token=json-secret END-OF-OUTPUT",
-			wantError: []string{"crush session list --json: printed no session list", "END-OF-OUTPUT", "[REDACTED]"},
+			wantError: []string{"crush session show", "END-OF-OUTPUT", "[REDACTED]"},
 			omit:      []string{"START-OF-OUTPUT", "json-secret"},
 		},
-		{name: "saved with stderr warning", stderr: "warning from wrapper", stdout: list, wantSaved: true},
-		{name: "missing id", stdout: strings.ReplaceAll(list, crushCapturedID, "11111111-1111-4111-8111-111111111111")},
-		{name: "empty list", stdout: `[]`},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			bin := t.TempDir()
 			quote := func(value string) string { return "'" + strings.ReplaceAll(value, "'", "'\"'\"'") + "'" }
-			script := fmt.Sprintf("#!/bin/sh\n[ \"$*\" = 'session list --json' ] || exit 99\nprintf '%%s\\n' %s\nprintf '%%s\\n' %s >&2\nexit %d\n", quote(tc.stdout), quote(tc.stderr), tc.exit)
+			script := fmt.Sprintf("#!/bin/sh\n[ \"$*\" = 'session show %s --json' ] || exit 99\n[ \"$CRUSH_CLIENT_SERVER\" = 0 ] || exit 98\nprintf '%%s\\n' %s\nprintf '%%s\\n' %s >&2\nexit %d\n", id, quote(tc.stdout), quote(tc.stderr), tc.exit)
 			if err := os.WriteFile(filepath.Join(bin, "crush"), []byte(script), 0o755); err != nil {
 				t.Fatal(err)
 			}
-			saved, err := Saved("crush", "none", crushCapturedID, Launch{Cwd: cwd, Env: Env{"PATH": bin}})
+			saved, err := Saved("", "crush", id, Launch{Cwd: cwd, Env: Env{"PATH": bin}})
 			if len(tc.wantError) == 0 {
 				if saved != tc.wantSaved || err != nil {
 					t.Fatalf("Saved = %v, %v, want %v, nil", saved, err, tc.wantSaved)

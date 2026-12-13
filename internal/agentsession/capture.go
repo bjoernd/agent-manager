@@ -1,7 +1,7 @@
 // Package agentsession reads back the conversation id an agent CLI minted
 // for a session the manager launched, for tools that do not accept a
 // chosen id at launch (codex, opencode, gemini, hermes, command-code, muse,
-// antigravity, omp, cursor, kiro, crush).
+// antigravity, omp, cursor, kiro).
 // Revive resumes that exact id instead of the working directory's most recent
 // conversation, which is the wrong one whenever sessions share a directory.
 package agentsession
@@ -55,7 +55,7 @@ func resolvePath(p string) string {
 // Capture returns the conversation id a tool wrote for a session launched
 // in cwd at or after launchedAt. sessionStore selects the on-disk format
 // ("codex", "opencode", "gemini", "hermes", "command-code", "muse",
-// "antigravity", "omp", "cursor", "kiro" or "crush"). claimed holds ids already bound to other sessions,
+// "antigravity", "omp", "cursor" or "kiro"). claimed holds ids already bound to other sessions,
 // so two sessions started in one directory do not capture the same
 // conversation. terminal is the tty device of the session's pane: omp
 // records which session each terminal runs, which tells sessions sharing a
@@ -84,8 +84,6 @@ func Capture(sessionStore, cwd string, launchedAt time.Time, claimed map[string]
 		return captureCursor(cursorConfigDir(managerEnv), cwd, launchedAt, claimed)
 	case "kiro":
 		return captureKiro(cwd, launchedAt, claimed)
-	case "crush":
-		return captureCrush(cwd, launchedAt, claimed)
 	default:
 		return "", false
 	}
@@ -105,7 +103,7 @@ func snapshotUnder(sessionStore, cwd, profile string, env Env) (map[string]int64
 	switch sessionStore {
 	case "codex":
 		return snapshotCodex(codexRoot(env), cwd)
-	case "opencode", "kiro", "crush":
+	case "opencode", "kiro":
 		snapshot, err := snapshotListed(sessionStore, cwd, env)
 		return snapshot, err == nil
 	case "gemini":
@@ -160,8 +158,6 @@ func Recapture(sessionStore, cwd string, snapshot map[string]int64, claimed map[
 		cands = recaptureCursor(cursorConfigDir(managerEnv), cwd, snapshot, claimed)
 	case "kiro":
 		cands = recaptureKiro(cwd, snapshot, claimed)
-	case "crush":
-		cands = recaptureCrush(cwd, snapshot, claimed)
 	default:
 		return "", false
 	}
@@ -272,14 +268,10 @@ func recaptureCommandCode(root, cwd string, snapshot map[string]int64, claimed m
 // snapshotListed snapshots a tool that lists its conversations through its
 // own CLI, keeping the error that explains a failed list.
 func snapshotListed(sessionStore, cwd string, env Env) (map[string]int64, error) {
-	switch sessionStore {
-	case "kiro":
+	if sessionStore == "kiro" {
 		return snapshotKiro(cwd, env)
-	case "crush":
-		return snapshotCrush(cwd, env)
-	default:
-		return snapshotOpencode(cwd, env)
 	}
+	return snapshotOpencode(cwd, env)
 }
 
 func snapshotOpencode(cwd string, env Env) (map[string]int64, error) {

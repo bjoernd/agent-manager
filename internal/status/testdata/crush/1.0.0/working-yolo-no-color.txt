@@ -1,0 +1,40 @@
+
+ │ Write a detailed 1000 word explanation of database indexing.                                             ╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱
+                                                                                                            ╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱
+   … (130 lines hidden) [click or space to expand]                                                           Charm™                v1.0.0
+                                                                                                            ▄▀▀▀▀ █▀▀▀▄ █   █ ▄▀▀▀▀ █   █
+   writes 11 structures per insert.                                                                         █     █▀▀▀▄ █   █ ▀▀▀▀█ █▀▀▀█
+   • Storage.                                                                                                ▀▀▀▀ ▀   ▀  ▀▀▀  ▀▀▀▀  ▀   ▀
+   • Random I/O: the notorious problem of inserting monotonically increasing keys is fine at the end but    ╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱
+   can cause contention (last page contention); random keys (UUIDs) cause page splits and scattered
+   writes.                                                                                                  Detailed 1000 word database
+   • Bloat / fragmentation and maintenance (REINDEX, VACUUM).                                               indexing explanation
+   • Locks during index creation (though online/concurrent options exist).
+                                                                                                            /tmp/crush-nocolor/work
+   ## Practical guidance
+                                                                                                            ◇ GLM-5.4 via Z.AI
+                                                                                                              Reasoning Max
+   )€7(8=Fa&23cf@2 Thinking 25s                                                                               0% (2.8K) $0.01
+
+                                                                                                            Modified Files ──────────────
+
+                                                                                                            None
+
+                                                                                                            LSPs ────────────────────────
+
+                                                                                                            None
+
+                                                                                                            MCPs ────────────────────────
+
+                                                                                                            ● agent-manager 30 tools
+                                                                                                            ● imap 40 tools
+
+                                                                                                            Skills ──────────────────────
+
+                                                                                                            ● Commit Message
+  !  Go crazy                                                                                               ● Create Skill
+ :::                                                                                                        ● Design Review
+ :::                                                                                                        ● Plan Feature
+                                                                                                            ● artifact-emulator
+  ▼ YOLO   esc cancel • tab focus chat • shift+tab mode • / or ctrl+p commands • ctrl+l models …            ● built-in-browser
+
