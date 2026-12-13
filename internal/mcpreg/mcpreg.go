@@ -119,7 +119,7 @@ func Style(toolName, explicit string) string {
 // under hooksDir, or run a one-time registration. exe is the agent-manager
 // binary the generated configs point at. cwd is the session's working
 // directory, used when a tool accepts a relative config path.
-func Apply(style, exe, hooksDir, command string, env map[string]string, cwd ...string) (string, error) {
+func Apply(style, exe, hooksDir, command string, env map[string]string, cwd string) (string, error) {
 	// Every command a registration runs shares this one deadline.
 	ctx, cancel := context.WithTimeout(context.Background(), RegistrationTimeout)
 	defer cancel()
@@ -188,7 +188,7 @@ func Apply(style, exe, hooksDir, command string, env map[string]string, cwd ...s
 		}
 		return command, nil
 	case "crush":
-		if err := ensureCrushRegistered(ctx, exe, env, cwd...); err != nil {
+		if err := ensureCrushRegistered(ctx, exe, env, cwd); err != nil {
 			return "", err
 		}
 		// A shared Crush backend would bind all MCP calls in one directory to

@@ -21,10 +21,10 @@ const crushMCPEnd = "# End agent-manager MCP registration"
 var crushManualRegistration = regexp.MustCompile(`(?m)^\s*mcp\s+add\s+agent-manager(?:\s|$)`)
 var crushSessionForwarding = regexp.MustCompile(`--env\s+AGENT_MANAGER_SESSION_ID\s+(?:"\$\{AGENT_MANAGER_SESSION_ID\}"|\$\{AGENT_MANAGER_SESSION_ID\}|"\$AGENT_MANAGER_SESSION_ID"|\$AGENT_MANAGER_SESSION_ID)(?:\s|;|$)`)
 
-func crushConfigPath(env map[string]string, cwd ...string) (string, error) {
+func crushConfigPath(env map[string]string, cwd string) (string, error) {
 	resolve := func(dir string) string {
-		if len(cwd) > 0 && !filepath.IsAbs(dir) {
-			return filepath.Join(cwd[0], dir)
+		if !filepath.IsAbs(dir) {
+			return filepath.Join(cwd, dir)
 		}
 		return dir
 	}
@@ -60,8 +60,8 @@ func crushEnvironment(env map[string]string, key string) string {
 
 // Crush reads MCP declarations from Bash configuration. The managed block
 // expands the session id at launch rather than persisting the first row's id.
-func ensureCrushRegistered(ctx context.Context, exe string, env map[string]string, cwd ...string) error {
-	path, err := crushConfigPath(env, cwd...)
+func ensureCrushRegistered(ctx context.Context, exe string, env map[string]string, cwd string) error {
+	path, err := crushConfigPath(env, cwd)
 	if err != nil {
 		return err
 	}
@@ -111,7 +111,7 @@ func validateCrushManualEntries(data []byte) error {
 	}
 	managed := crushMarkerCount(data, crushMCPBegin) == 1
 	for _, entry := range entries {
-		if !crushSessionForwarding.MatchString(entry) {
+		if !crushSessionForwarding.MatchString(crushWithoutComment(entry)) {
 			return errors.New("the agent-manager MCP entry must forward AGENT_MANAGER_SESSION_ID; replace it with the managed block")
 		}
 		if managed {
@@ -119,6 +119,27 @@ func validateCrushManualEntries(data []byte) error {
 		}
 	}
 	return nil
+}
+
+func crushWithoutComment(line string) string {
+	var quote byte
+	for i := 0; i < len(line); i++ {
+		switch line[i] {
+		case '\\':
+			i++
+		case '\'', '"':
+			if quote == 0 {
+				quote = line[i]
+			} else if quote == line[i] {
+				quote = 0
+			}
+		case '#':
+			if quote == 0 && (i == 0 || line[i-1] == ' ' || line[i-1] == '\t') {
+				return line[:i]
+			}
+		}
+	}
+	return line
 }
 
 func crushManualEntries(data []byte) []string {

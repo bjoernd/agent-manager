@@ -63,7 +63,6 @@ func (p *Runner) waitingScreen(tool, pane string) string {
 }
 
 func (p *Runner) paneVerdict(sess store.Session, pane string, agentAlive bool, paneHashes map[string]uint64) (string, error) {
-	delete(p.statusConversations, sess.ID)
 	text := p.engine.Plain(sess.Tool, pane)
 	region, hasRegion := p.engine.ActivityRegion(sess.Tool, text)
 	var regionHash uint64

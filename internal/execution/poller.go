@@ -420,6 +420,7 @@ func (p *Runner) step(ctx context.Context) Result {
 			continue
 		}
 		live := panes[sess.ID].PID > 0
+		delete(p.statusConversations, sess.ID)
 		claimed, delivered := false, false
 		// Only a pane this pass read without typing into it, or one that is
 		// gone, can say the turn that asked to end has ended.
@@ -576,8 +577,14 @@ func (p *Runner) step(ctx context.Context) Result {
 			if err != nil {
 				return Result{Err: err}
 			}
-			if written && newStatus != sess.Status {
-				sessions[i].Status = newStatus
+			if written {
+				if conversationID := p.statusConversations[sess.ID]; conversationID != "" {
+					sess.AgentSessionID = conversationID
+					sessions[i].AgentSessionID = conversationID
+				}
+				if newStatus != sess.Status {
+					sessions[i].Status = newStatus
+				}
 			}
 			// Managers sharing a server derive the same transition; only
 			// the one whose write moved the stored status announces it.

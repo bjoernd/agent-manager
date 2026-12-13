@@ -711,6 +711,8 @@ prompt_mode = "send"
 mcp = "crush"
 default_status = "idle"
 activity_cutoff = "(?m)^\\s*(?:>|⏸|!|#) "
+# Crush randomizes these hints and exposes no runtime list. A generic
+# short-text pattern would mistake real drafts for hints and overwrite them.
 input_placeholder = "^(?:Ready(?:!|\\.\\.\\.|\\?| for instructions)|Working!|Working\\.\\.\\.|Brrrrr\\.\\.\\.|Prrrrrrrr\\.\\.\\.|Processing\\.\\.\\.|Thinking\\.\\.\\.|Let's plan|Go crazy|Sysadmin mode!)(?:\\s{2,}.*)?$"
 turn_end = "^\\s*◇ .+ in [\\dhms. ]+ • "
 chrome_line = "^\\s*◇ .+ in [\\dhms. ]+ • .*$"
@@ -718,8 +720,8 @@ user_echo = "^ │ (.+)$"
 rules = [
   { state = "waiting", pattern = "(?m)^[^\\n]*│ Permission Required\\b[^\\n]*\\n(?:[^\\n]*\\n){1,3}?[^\\n]*│ Tool \\S+" },
   { state = "waiting", pattern = "(?m)^\\s*(?::::\\s*)?│? ?enter (?:confirm|open(?: in browser| browser)?|submit(?: code)?|accept|toggle|create|save(?: & continue)?|finish|next) • esc (?:exit|cancel)\\b" },
-  { state = "waiting", pattern = "(?m)^\\s*▲ (?:NORMAL|PLAN|YOLO|SYSADMIN)\\s+enter switch • d set default • esc close\\b" },
-  { state = "waiting", pattern = "(?m)^\\s*▼ (?:NORMAL|PLAN|YOLO|SYSADMIN)\\s+\\[ prev tab\\b" },
+  { state = "waiting", pattern = "(?m)^\\s*▲ [A-Z]+\\s+enter switch • d set default • esc close\\b" },
+  { state = "waiting", pattern = "(?m)^\\s*▼ [A-Z]+\\s+\\[ prev tab\\b" },
   { state = "waiting", pattern = "(?m)^ enter (?:finish|close)[ \\t]*$" },
   { state = "waiting", pattern = "(?m)^ enter confirm • ↑/↓ choose[ \\t]*$" },
   # A notification can cover the whole help line; the spinner stays above it.

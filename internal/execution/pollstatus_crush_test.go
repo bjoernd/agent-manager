@@ -6,6 +6,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/YoanWai/agent-manager/internal/lifecyclehook"
 	"github.com/YoanWai/agent-manager/internal/status"
 	"github.com/YoanWai/agent-manager/internal/store"
 	"github.com/YoanWai/agent-manager/internal/testenv"
@@ -71,6 +72,25 @@ func TestCrushStaleStatusIsIgnored(t *testing.T) {
 	}
 }
 
+func TestCrushDeathObservationClearsAnEarlierConversationGuard(t *testing.T) {
+	m := buildModel(t)
+	createSession(t, m, "crush-dead-guard", t.TempDir(), "")
+	sess := m.sessionRows()[0]
+	testPollMessage(m.poller.Step())
+	testenv.Must(t, m.store.SetAgentSessionID(sess.ID, "conv-c"))
+	m.poller.statusConversations[sess.ID] = "conv-b"
+	testenv.Must(t, m.tmux.Kill(sess.ID))
+	testPollMessage(m.poller.Step())
+	got, err := m.store.Get(sess.ID)
+	testenv.Must(t, err)
+	if got.Status != status.Dead {
+		t.Fatalf("status = %q, want dead after the earlier conversation guard expires", got.Status)
+	}
+	if guard := m.poller.statusConversations[sess.ID]; guard != "" {
+		t.Fatalf("guard = %q, want it cleared", guard)
+	}
+}
+
 func TestCrushHookReportForADeletedRowFallsBackToThePane(t *testing.T) {
 	m := buildModel(t)
 	defaultEngine(t, m)
@@ -118,6 +138,40 @@ func TestCrushWorkingReportUsesTheCurrentConversation(t *testing.T) {
 	if got := deriveStatus(t, m, snapshot, string(data), true); got != status.Working {
 		t.Fatalf("current conversation's working report = %q want working", got)
 	}
+	if accepted := m.poller.statusConversations[snapshot.ID]; accepted != "conv-b" {
+		t.Fatalf("accepted conversation = %q, want conv-b", accepted)
+	}
+}
+
+func TestCrushStatusTransitionEmitsTheAcceptedConversation(t *testing.T) {
+	m := buildModel(t)
+	defaultEngine(t, m)
+	tool := m.cfg.Tools["crush"]
+	tool.Command = "cat"
+	m.cfg.Tools["crush"] = tool
+	m.poller.statusSources["crush"] = "claude-hooks"
+	createSessionOn(t, m, "crush-event", "crush", t.TempDir())
+	snapshot := m.sessionRows()[0]
+	snapshot.Status = status.Idle
+	snapshot.AgentLaunchedAt = time.Now()
+	testenv.Must(t, m.store.UpdateStatus(snapshot.ID, status.Idle))
+	testenv.Must(t, m.store.SetAgentSessionID(snapshot.ID, "conv-a"))
+	snapshot.AgentSessionID = "conv-a"
+	testenv.Must(t, m.store.SetAgentSessionID(snapshot.ID, "conv-b"))
+	testenv.Must(t, os.MkdirAll(filepath.Dir(m.poller.hooks.StatusFile(snapshot.ID)), 0o755))
+	testenv.Must(t, os.WriteFile(m.poller.hooks.StatusFile(snapshot.ID), []byte("working conv-b"), 0o644))
+	rec := &lifecyclehook.Recorder{}
+	m.poller.events = rec
+	testPollMessage(m.poller.Step())
+	for _, event := range rec.Events() {
+		if event.Name == lifecyclehook.EventSessionState {
+			if event.Session.AgentSessionID != "conv-b" {
+				t.Fatalf("emitted conversation = %q, want conv-b", event.Session.AgentSessionID)
+			}
+			return
+		}
+	}
+	t.Fatalf("no session_state event emitted: %+v", rec.Events())
 }
 
 func TestCrushIdleReportYieldsToAnOpenDialog(t *testing.T) {

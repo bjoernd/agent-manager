@@ -24,7 +24,7 @@ func TestApplyCrushLockWaitHonorsRegistrationTimeout(t *testing.T) {
 	defer func() { testenv.Must(t, unlock()) }()
 
 	env := map[string]string{"CRUSH_GLOBAL_CONFIG": config}
-	if _, err := Apply("crush", "/opt/bin/agent-manager", t.TempDir(), "crush", env); !errors.Is(err, context.DeadlineExceeded) {
+	if _, err := Apply("crush", "/opt/bin/agent-manager", t.TempDir(), "crush", env, t.TempDir()); !errors.Is(err, context.DeadlineExceeded) {
 		t.Fatalf("Apply error = %v, want deadline exceeded", err)
 	}
 }
@@ -35,7 +35,7 @@ func TestApplyCrushRegistersInCrushrcWithTheLaunchSession(t *testing.T) {
 		"CRUSH_GLOBAL_CONFIG": config,
 		hooks.EnvSessionID:    "sess-abcd",
 	}
-	command, err := Apply("crush", "/opt/bin/agent-manager", t.TempDir(), "crush", env)
+	command, err := Apply("crush", "/opt/bin/agent-manager", t.TempDir(), "crush", env, t.TempDir())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -66,7 +66,7 @@ func TestApplyCrushRegistersInCrushrcWithTheLaunchSession(t *testing.T) {
 			t.Fatalf("crushrc mode = %o", info.Mode().Perm())
 		}
 	}
-	if _, err := Apply("crush", "/opt/bin/agent-manager", t.TempDir(), "crush", env); err != nil {
+	if _, err := Apply("crush", "/opt/bin/agent-manager", t.TempDir(), "crush", env, t.TempDir()); err != nil {
 		t.Fatal(err)
 	}
 	again, err := os.ReadFile(path)
@@ -96,7 +96,7 @@ mcp add other --type stdio --command other
 	}
 	originalMode := originalInfo.Mode().Perm()
 	env := map[string]string{"CRUSH_GLOBAL_CONFIG": config}
-	if _, err := Apply("crush", "/opt/agent-manager", t.TempDir(), "crush", env); err != nil {
+	if _, err := Apply("crush", "/opt/agent-manager", t.TempDir(), "crush", env, t.TempDir()); err != nil {
 		t.Fatal(err)
 	}
 	data, err := os.ReadFile(path)
@@ -136,7 +136,7 @@ func TestApplyCrushWritesThroughAConfigSymlink(t *testing.T) {
 		t.Fatal(err)
 	}
 	env := map[string]string{"CRUSH_GLOBAL_CONFIG": config}
-	if _, err := Apply("crush", "/opt/agent-manager", t.TempDir(), "crush", env); err != nil {
+	if _, err := Apply("crush", "/opt/agent-manager", t.TempDir(), "crush", env, t.TempDir()); err != nil {
 		t.Fatal(err)
 	}
 	info, err := os.Lstat(path)
@@ -166,7 +166,7 @@ func TestCrushConfigPathFollowsTheLaunchEnvironment(t *testing.T) {
 	t.Setenv("CRUSH_GLOBAL_CONFIG", "")
 	t.Setenv("XDG_CONFIG_HOME", "")
 	xdg := t.TempDir()
-	path, err := crushConfigPath(map[string]string{"XDG_CONFIG_HOME": xdg})
+	path, err := crushConfigPath(map[string]string{"XDG_CONFIG_HOME": xdg}, t.TempDir())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -178,7 +178,7 @@ func TestCrushConfigPathFollowsTheLaunchEnvironment(t *testing.T) {
 	if runtime.GOOS == "windows" {
 		homeVariable = "USERPROFILE"
 	}
-	path, err = crushConfigPath(map[string]string{homeVariable: home})
+	path, err = crushConfigPath(map[string]string{homeVariable: home}, t.TempDir())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -202,7 +202,7 @@ func TestApplyCrushRefusesBrokenManagedMarkers(t *testing.T) {
 	if err := os.WriteFile(path, []byte(original), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	_, err := Apply("crush", "/opt/agent-manager", t.TempDir(), "crush", map[string]string{"CRUSH_GLOBAL_CONFIG": config})
+	_, err := Apply("crush", "/opt/agent-manager", t.TempDir(), "crush", map[string]string{"CRUSH_GLOBAL_CONFIG": config}, t.TempDir())
 	if err == nil || !strings.Contains(err.Error(), "agent-manager MCP registration") {
 		t.Fatalf("err = %v", err)
 	}
@@ -222,7 +222,7 @@ func TestApplyCrushLeavesAManualRegistrationAlone(t *testing.T) {
 	if err := os.WriteFile(path, []byte(original), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := Apply("crush", "/opt/agent-manager", t.TempDir(), "crush", map[string]string{"CRUSH_GLOBAL_CONFIG": config}); err != nil {
+	if _, err := Apply("crush", "/opt/agent-manager", t.TempDir(), "crush", map[string]string{"CRUSH_GLOBAL_CONFIG": config}, t.TempDir()); err != nil {
 		t.Fatal(err)
 	}
 	data, err := os.ReadFile(path)
@@ -260,7 +260,7 @@ func TestApplyCrushRefusesADanglingConfigSymlink(t *testing.T) {
 	if err := os.Symlink(target, path); err != nil {
 		t.Fatal(err)
 	}
-	_, err := Apply("crush", "/opt/agent-manager", t.TempDir(), "crush", map[string]string{"CRUSH_GLOBAL_CONFIG": config})
+	_, err := Apply("crush", "/opt/agent-manager", t.TempDir(), "crush", map[string]string{"CRUSH_GLOBAL_CONFIG": config}, t.TempDir())
 	if err == nil {
 		t.Fatal("a dangling crushrc symlink was replaced")
 	}
@@ -283,7 +283,7 @@ func TestApplyCrushRefusesManualRegistrationWithoutSessionForwarding(t *testing.
 	if err := os.WriteFile(path, []byte(original), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	_, err := Apply("crush", "/opt/agent-manager", t.TempDir(), "crush", map[string]string{"CRUSH_GLOBAL_CONFIG": config})
+	_, err := Apply("crush", "/opt/agent-manager", t.TempDir(), "crush", map[string]string{"CRUSH_GLOBAL_CONFIG": config}, t.TempDir())
 	if err == nil || !strings.Contains(err.Error(), "AGENT_MANAGER_SESSION_ID") {
 		t.Fatalf("err = %v", err)
 	}
@@ -306,7 +306,7 @@ func TestApplyCrushRejectsManualRegistrationWithoutForwardingEvenWhenManagedBloc
 	if err := os.WriteFile(path, []byte(original), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	_, err := Apply("crush", "/opt/agent-manager", t.TempDir(), "crush", map[string]string{"CRUSH_GLOBAL_CONFIG": config})
+	_, err := Apply("crush", "/opt/agent-manager", t.TempDir(), "crush", map[string]string{"CRUSH_GLOBAL_CONFIG": config}, t.TempDir())
 	if err == nil || !strings.Contains(err.Error(), "AGENT_MANAGER_SESSION_ID") {
 		t.Fatalf("err = %v", err)
 	}
@@ -329,7 +329,7 @@ func TestApplyCrushRejectsDuplicateManualRegistration(t *testing.T) {
 	if err := os.WriteFile(path, []byte(original), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	_, err := Apply("crush", "/opt/agent-manager", t.TempDir(), "crush", map[string]string{"CRUSH_GLOBAL_CONFIG": config})
+	_, err := Apply("crush", "/opt/agent-manager", t.TempDir(), "crush", map[string]string{"CRUSH_GLOBAL_CONFIG": config}, t.TempDir())
 	if err == nil || !strings.Contains(err.Error(), "managed block") {
 		t.Fatalf("err = %v", err)
 	}
@@ -350,7 +350,7 @@ func TestApplyCrushRejectsMultipleValidManualRegistrations(t *testing.T) {
 	if err := os.WriteFile(path, []byte(original), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	_, err := Apply("crush", "/opt/agent-manager", t.TempDir(), "crush", map[string]string{"CRUSH_GLOBAL_CONFIG": config})
+	_, err := Apply("crush", "/opt/agent-manager", t.TempDir(), "crush", map[string]string{"CRUSH_GLOBAL_CONFIG": config}, t.TempDir())
 	if err == nil || !strings.Contains(err.Error(), "multiple") {
 		t.Fatalf("err = %v", err)
 	}
@@ -370,7 +370,7 @@ func TestApplyCrushRejectsMultilineManualRegistrationWithoutForwarding(t *testin
 	if err := os.WriteFile(path, []byte(original), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	_, err := Apply("crush", "/opt/agent-manager", t.TempDir(), "crush", map[string]string{"CRUSH_GLOBAL_CONFIG": config})
+	_, err := Apply("crush", "/opt/agent-manager", t.TempDir(), "crush", map[string]string{"CRUSH_GLOBAL_CONFIG": config}, t.TempDir())
 	if err == nil || !strings.Contains(err.Error(), "AGENT_MANAGER_SESSION_ID") {
 		t.Fatalf("err = %v", err)
 	}
@@ -390,7 +390,7 @@ func TestApplyCrushAcceptsMultilineManualRegistrationWithForwarding(t *testing.T
 	if err := os.WriteFile(path, []byte(original), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := Apply("crush", "/opt/agent-manager", t.TempDir(), "crush", map[string]string{"CRUSH_GLOBAL_CONFIG": config}); err != nil {
+	if _, err := Apply("crush", "/opt/agent-manager", t.TempDir(), "crush", map[string]string{"CRUSH_GLOBAL_CONFIG": config}, t.TempDir()); err != nil {
 		t.Fatal(err)
 	}
 	data, err := os.ReadFile(path)
@@ -409,7 +409,7 @@ func TestApplyCrushRejectsLongerSessionVariableName(t *testing.T) {
 	if err := os.WriteFile(path, []byte(original), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	_, err := Apply("crush", "/opt/agent-manager", t.TempDir(), "crush", map[string]string{"CRUSH_GLOBAL_CONFIG": config})
+	_, err := Apply("crush", "/opt/agent-manager", t.TempDir(), "crush", map[string]string{"CRUSH_GLOBAL_CONFIG": config}, t.TempDir())
 	if err == nil || !strings.Contains(err.Error(), "AGENT_MANAGER_SESSION_ID") {
 		t.Fatalf("err = %v", err)
 	}
@@ -429,7 +429,7 @@ func TestApplyCrushRejectsUnterminatedQuotedSessionValue(t *testing.T) {
 	if err := os.WriteFile(path, []byte(original), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	_, err := Apply("crush", "/opt/agent-manager", t.TempDir(), "crush", map[string]string{"CRUSH_GLOBAL_CONFIG": config})
+	_, err := Apply("crush", "/opt/agent-manager", t.TempDir(), "crush", map[string]string{"CRUSH_GLOBAL_CONFIG": config}, t.TempDir())
 	if err == nil || !strings.Contains(err.Error(), "AGENT_MANAGER_SESSION_ID") {
 		t.Fatalf("err = %v", err)
 	}
@@ -442,7 +442,7 @@ func TestApplyCrushAcceptsSemicolonTerminatedManualRegistration(t *testing.T) {
 	if err := os.WriteFile(path, []byte(original), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := Apply("crush", "/opt/agent-manager", t.TempDir(), "crush", map[string]string{"CRUSH_GLOBAL_CONFIG": config}); err != nil {
+	if _, err := Apply("crush", "/opt/agent-manager", t.TempDir(), "crush", map[string]string{"CRUSH_GLOBAL_CONFIG": config}, t.TempDir()); err != nil {
 		t.Fatal(err)
 	}
 	data, err := os.ReadFile(path)
@@ -454,6 +454,26 @@ func TestApplyCrushAcceptsSemicolonTerminatedManualRegistration(t *testing.T) {
 	}
 }
 
+func TestApplyCrushRejectsACommentedSessionFlag(t *testing.T) {
+	config := t.TempDir()
+	path := filepath.Join(config, "crushrc")
+	original := "mcp add agent-manager --type stdio --command /opt/agent-manager --args mcp # --env AGENT_MANAGER_SESSION_ID \"${AGENT_MANAGER_SESSION_ID}\"\n"
+	if err := os.WriteFile(path, []byte(original), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	_, err := Apply("crush", "/opt/agent-manager", t.TempDir(), "crush", map[string]string{"CRUSH_GLOBAL_CONFIG": config}, t.TempDir())
+	if err == nil || !strings.Contains(err.Error(), "AGENT_MANAGER_SESSION_ID") {
+		t.Fatalf("err = %v", err)
+	}
+	data, readErr := os.ReadFile(path)
+	if readErr != nil {
+		t.Fatal(readErr)
+	}
+	if string(data) != original {
+		t.Fatalf("configuration changed: %q", data)
+	}
+}
+
 func TestApplyCrushDoesNotContinueACommentIntoARegistration(t *testing.T) {
 	config := t.TempDir()
 	path := filepath.Join(config, "crushrc")
@@ -461,7 +481,7 @@ func TestApplyCrushDoesNotContinueACommentIntoARegistration(t *testing.T) {
 	if err := os.WriteFile(path, []byte(original), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := Apply("crush", "/opt/agent-manager", t.TempDir(), "crush", map[string]string{"CRUSH_GLOBAL_CONFIG": config}); err != nil {
+	if _, err := Apply("crush", "/opt/agent-manager", t.TempDir(), "crush", map[string]string{"CRUSH_GLOBAL_CONFIG": config}, t.TempDir()); err != nil {
 		t.Fatal(err)
 	}
 	data, err := os.ReadFile(path)
@@ -482,7 +502,7 @@ func TestApplyCrushHandlesWhitespaceAroundManagedMarkers(t *testing.T) {
 	if err := os.WriteFile(path, []byte(original), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := Apply("crush", "/opt/agent-manager", t.TempDir(), "crush", map[string]string{"CRUSH_GLOBAL_CONFIG": config}); err != nil {
+	if _, err := Apply("crush", "/opt/agent-manager", t.TempDir(), "crush", map[string]string{"CRUSH_GLOBAL_CONFIG": config}, t.TempDir()); err != nil {
 		t.Fatal(err)
 	}
 	data, err := os.ReadFile(path)
@@ -496,7 +516,7 @@ func TestApplyCrushHandlesWhitespaceAroundManagedMarkers(t *testing.T) {
 
 func TestCrushMCPBlockQuotesTheExecutableForBash(t *testing.T) {
 	config := t.TempDir()
-	if _, err := Apply("crush", "/opt/it's/agent-manager", t.TempDir(), "crush", map[string]string{"CRUSH_GLOBAL_CONFIG": config}); err != nil {
+	if _, err := Apply("crush", "/opt/it's/agent-manager", t.TempDir(), "crush", map[string]string{"CRUSH_GLOBAL_CONFIG": config}, t.TempDir()); err != nil {
 		t.Fatal(err)
 	}
 	data, err := os.ReadFile(filepath.Join(config, "crushrc"))
