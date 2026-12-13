@@ -37,18 +37,46 @@ func TestCrushPermissionModePanes(t *testing.T) {
 func TestCrushPermissionModePlaceholdersAreNotDrafts(t *testing.T) {
 	engine := defaultEngine(t)
 	for _, frame := range []string{"working-yolo", "working-sysadmin", "working-plan"} {
-		if draft, ok := engine.InputDraft("crush", crushFrame(t, frame)); ok || draft != "" {
+		pane := crushFrame(t, frame)
+		if draft, ok := engine.InputDraft("crush", pane); ok || draft != "" {
 			t.Fatalf("%s draft = %q %v", frame, draft, ok)
 		}
-	}
-	for _, hint := range []string{
-		"   > Hang on...",
-		"   ! Run a shell command",
-		"   ! Run in a private terminal the agent can't see",
-	} {
-		if draft, ok := engine.InputDraft("crush", hint); ok || draft != "" {
-			t.Fatalf("%q draft = %q %v", hint, draft, ok)
+		rows := strings.Split(strings.TrimRight(pane, "\n"), "\n")
+		caretY := len(rows) - 1
+		for ; caretY >= 0; caretY-- {
+			if _, ok := engine.InputPrefix("crush", rows[caretY]); ok {
+				break
+			}
 		}
+		if ComposerHoldsDraft(engine, "crush", pane, caretY) {
+			t.Fatalf("%s ComposerHoldsDraft = true want false", frame)
+		}
+	}
+}
+
+func TestCrushAmbiguousOrShellModeComposerTextHoldsDelivery(t *testing.T) {
+	engine := defaultEngine(t)
+	for _, tc := range []struct {
+		name string
+		row  string
+		want string
+	}{
+		{"ready prefix with spaced draft", "   > Ready!  please wait", "Ready!  please wait"},
+		{"yolo prefix with spaced draft", "  !  Go crazy  with benchmarks", "Go crazy  with benchmarks"},
+		{"plan prefix with spaced draft", "  ⏸  Let's plan    the refactor", "Let's plan    the refactor"},
+		{"compaction wording as draft", "   > Hang on...", "Hang on..."},
+		{"compaction wording with spaced draft", "   > Hang on...  please wait", "Hang on...  please wait"},
+		{"bang shell mode holds delivery", "  !  Run a shell command", "Run a shell command"},
+		{"private bang shell mode holds delivery", "  !  Run in a private terminal the agent can't see", "Run in a private terminal the agent can't see"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			if draft, ok := engine.InputDraft("crush", tc.row); !ok || draft != tc.want {
+				t.Fatalf("InputDraft = %q, %v want %q, true", draft, ok, tc.want)
+			}
+			if !ComposerHoldsDraft(engine, "crush", tc.row, 0) {
+				t.Fatalf("ComposerHoldsDraft(%q) = false want true", tc.row)
+			}
+		})
 	}
 }
 

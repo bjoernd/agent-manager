@@ -712,8 +712,9 @@ mcp = "crush"
 default_status = "idle"
 activity_cutoff = "(?m)^\\s*(?:>|⏸|!|#) "
 # the hint uses the theme's muted RGB pen and loses color under NO_COLOR, so
-# the wording is what tells Crush 1.0.0's empty composer from a typed draft
-input_placeholder = "^(?:Ready(?:!|\\.\\.\\.|\\?| for instructions)|Working!|Working\\.\\.\\.|Brrrrr\\.\\.\\.|Prrrrrrrr\\.\\.\\.|Processing\\.\\.\\.|Thinking\\.\\.\\.|Hang on\\.\\.\\.|Let's plan|Go crazy|Sysadmin mode!|Run (?:a shell command|in a private terminal the agent can't see))(?:\\s{2,}.*)?$"
+# the wording tells an empty prompt from a draft; a wide sidebar sits 60+ cols
+# to the right, while bang-mode and compaction hints stay occupied to hold delivery
+input_placeholder = "^(?:Ready(?:!|\\.\\.\\.|\\?| for instructions)|Working!|Working\\.\\.\\.|Brrrrr\\.\\.\\.|Prrrrrrrr\\.\\.\\.|Processing\\.\\.\\.|Thinking\\.\\.\\.|Let's plan|Go crazy|Sysadmin mode!)(?:\\s{50,}.*)?$"
 turn_end = "^\\s*◇ .+ in [\\dhms. ]+ • "
 chrome_line = "^\\s*◇ .+ in [\\dhms. ]+ • .*$"
 user_echo = "^ │ (.+)$"
