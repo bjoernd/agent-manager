@@ -75,10 +75,20 @@ func (p *Runner) paneVerdict(sess store.Session, pane string, agentAlive bool, p
 			if err := p.hooks.Remove(sess.ID); err != nil {
 				return "", err
 			}
-		} else if report, ok := p.hooks.Read(sess.ID); ok && report.State != hooks.Submitted && (report.ConversationID == "" || report.ConversationID == sess.AgentSessionID) {
-			// A submit can be turned away by a hook, which leaves nothing
-			// after it, so the pane decides until a turn event lands.
-			return p.applyHookStatus(sess, text, report.State), nil
+		} else if report, ok := p.hooks.Read(sess.ID); ok && report.State != hooks.Submitted {
+			currentConversation := sess.AgentSessionID
+			if report.ConversationID != "" && report.ConversationID != currentConversation {
+				current, err := p.store.Get(sess.ID)
+				if err != nil {
+					return "", err
+				}
+				currentConversation = current.AgentSessionID
+			}
+			if report.ConversationID == "" || report.ConversationID == currentConversation {
+				// A submit can be turned away by a hook, which leaves nothing
+				// after it, so the pane decides until a turn event lands.
+				return p.applyHookStatus(sess, text, report.State), nil
+			}
 		}
 	}
 	newStatus, matched := p.engine.Match(sess.Tool, text)
@@ -196,6 +206,10 @@ func turnInFlight(current string) bool {
 func (p *Runner) applyHookStatus(sess store.Session, text, hookStatus string) string {
 	paneStatus, matched := p.engine.Match(sess.Tool, text)
 	switch hookStatus {
+	case status.Idle:
+		if matched && paneStatus == status.Waiting {
+			return status.Waiting
+		}
 	case status.Finished:
 		if matched && (paneStatus == status.Waiting || paneStatus == status.Errored || paneStatus == status.Working) {
 			return paneStatus

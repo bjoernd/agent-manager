@@ -415,7 +415,7 @@ func TestStripJSONCommentsKeepsStrings(t *testing.T) {
 func TestNoLaunchWritesOutsideTheHooksDir(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("HOME", home)
-	for _, variable := range []string{"GEMINI_CLI_HOME", "GROK_HOME", "HERMES_HOME", "OPENCODE_CLI_CONFIG_CONTENT", "OPENCODE_CONFIG_DIR", "XDG_CONFIG_HOME", "GEMINI_CLI_SYSTEM_DEFAULTS_PATH"} {
+	for _, variable := range []string{"GEMINI_CLI_HOME", "GROK_HOME", "HERMES_HOME", "OPENCODE_CLI_CONFIG_CONTENT", "OPENCODE_CONFIG_DIR", "XDG_CONFIG_HOME", "CRUSH_GLOBAL_CONFIG", "GEMINI_CLI_SYSTEM_DEFAULTS_PATH"} {
 		t.Setenv(variable, "")
 	}
 	t.Setenv("GEMINI_CLI_SYSTEM_SETTINGS_PATH", filepath.Join(home, "system", "settings.json"))

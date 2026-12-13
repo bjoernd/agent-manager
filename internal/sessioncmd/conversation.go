@@ -1,6 +1,7 @@
 package sessioncmd
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"flag"
@@ -12,6 +13,7 @@ import (
 	"time"
 
 	"github.com/YoanWai/agent-manager/internal/agentsession"
+	"github.com/YoanWai/agent-manager/internal/atomicfile"
 	"github.com/YoanWai/agent-manager/internal/conversation"
 	"github.com/YoanWai/agent-manager/internal/hooks"
 	"github.com/YoanWai/agent-manager/internal/status"
@@ -96,6 +98,15 @@ func TrackConversation(configDir string, args []string, stdin io.Reader) error {
 		return err
 	}
 	defer st.Close()
+	if *state != "" {
+		ctx, cancel := context.WithTimeout(context.Background(), reportWait)
+		defer cancel()
+		unlock, err := atomicfile.Lock(ctx, os.Getenv(hooks.EnvStatusFile))
+		if err != nil {
+			return err
+		}
+		defer func() { _ = unlock() }()
+	}
 	if !launched {
 		if err := st.OwnConversation(row, *tool, reported); err != nil {
 			return err
@@ -113,7 +124,7 @@ func TrackConversation(configDir string, args []string, stdin io.Reader) error {
 		if current.AgentSessionID != reported {
 			return nil
 		}
-		return os.WriteFile(os.Getenv(hooks.EnvStatusFile), []byte(*state+" "+reported), 0o644)
+		return atomicfile.WriteFile(os.Getenv(hooks.EnvStatusFile), []byte(*state+" "+reported), 0o644)
 	}
 	if err := reportConversation(st, row, *tool, reported, launch, reportWait); err != nil {
 		return err
@@ -121,7 +132,7 @@ func TrackConversation(configDir string, args []string, stdin io.Reader) error {
 	if *state == "" {
 		return nil
 	}
-	return os.WriteFile(os.Getenv(hooks.EnvStatusFile), []byte(*state+" "+reported), 0o644)
+	return atomicfile.WriteFile(os.Getenv(hooks.EnvStatusFile), []byte(*state+" "+reported), 0o644)
 }
 
 // reportedByLaunchedAgent asks whether reporter, the process that ran this

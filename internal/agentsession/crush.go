@@ -6,7 +6,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"maps"
 	"os/exec"
 	"time"
 )
@@ -18,9 +17,9 @@ const crushShowTimeout = 15 * time.Second
 func crushSaved(id string, launch Launch) (bool, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), crushShowTimeout)
 	defer cancel()
-	env := maps.Clone(launch.Env)
-	if env == nil {
-		env = Env{}
+	env := make(Env, len(launch.Env)+1)
+	for key, value := range launch.Env {
+		env[key] = value
 	}
 	env["CRUSH_CLIENT_SERVER"] = "0"
 	cmd := env.command(ctx, "crush", "session", "show", id, "--json")

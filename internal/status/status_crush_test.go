@@ -48,6 +48,16 @@ func TestCrushDialogsHoldTyping(t *testing.T) {
 	}
 }
 
+func TestCrushDialogControlsBehindComposerBorder(t *testing.T) {
+	engine := defaultEngine(t)
+	pane := crushFrame(t, "model-picker")
+	pane = strings.Replace(pane, "   > Ready!", "   > │ DeepSeek V4.1 Flash 1017", 1)
+	pane = strings.Replace(pane, "                                   │ enter confirm", " ::: │ enter confirm", 1)
+	if got, _ := engine.Match("crush", pane); got != Waiting {
+		t.Fatalf("dialog controls behind composer border = %q want waiting", got)
+	}
+}
+
 func TestCrushComposer(t *testing.T) {
 	engine := defaultEngine(t)
 	for _, frame := range []string{"idle", "finished", "working", "resumed"} {
@@ -83,6 +93,15 @@ func TestCrushClosedTurnEndsOnItsReply(t *testing.T) {
 	moved := strings.Replace(region, "in 3s", "in 4s", 1)
 	if engine.RegionContent("crush", moved) != engine.RegionContent("crush", region) {
 		t.Fatal("a moved turn timer changed the region content")
+	}
+}
+
+func TestCrushPromptNamingPermissionDialogDoesNotWait(t *testing.T) {
+	engine := defaultEngine(t)
+	working := crushFrame(t, "working")
+	pane := strings.Replace(working, "Write a detailed 1000 word explanation of database indexing.", "Explain │ Permission Required", 1)
+	if got, _ := engine.Match("crush", pane); got != Working {
+		t.Fatalf("echoed permission wording = %q want working", got)
 	}
 }
 

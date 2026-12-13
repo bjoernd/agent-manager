@@ -188,7 +188,7 @@ func Apply(style, exe, hooksDir, command string, env map[string]string, cwd ...s
 		}
 		return command, nil
 	case "crush":
-		if err := ensureCrushRegistered(exe, env, cwd...); err != nil {
+		if err := ensureCrushRegistered(ctx, exe, env, cwd...); err != nil {
 			return "", err
 		}
 		// A shared Crush backend would bind all MCP calls in one directory to

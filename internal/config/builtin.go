@@ -716,8 +716,8 @@ turn_end = "^\\s*◇ .+ in [\\dhms. ]+ • "
 chrome_line = "^\\s*◇ .+ in [\\dhms. ]+ • .*$"
 user_echo = "^ │ (.+)$"
 rules = [
-  { state = "waiting", pattern = "(?m)^[^\\n]*│ Permission Required\\b" },
-  { state = "waiting", pattern = "(?m)^\\s*│? ?enter (?:confirm|open(?: in browser| browser)?|submit(?: code)?|accept|toggle|create|save(?: & continue)?|finish|next) • esc (?:exit|cancel)\\b" },
+  { state = "waiting", pattern = "(?m)^[^\\n]*│ Permission Required\\b[^\\n]*\\n(?:[^\\n]*\\n){1,3}?[^\\n]*│ Tool \\S+" },
+  { state = "waiting", pattern = "(?m)^\\s*(?::::\\s*)?│? ?enter (?:confirm|open(?: in browser| browser)?|submit(?: code)?|accept|toggle|create|save(?: & continue)?|finish|next) • esc (?:exit|cancel)\\b" },
   { state = "waiting", pattern = "(?m)^\\s*▲ (?:NORMAL|PLAN|YOLO|SYSADMIN)\\s+enter switch • d set default • esc close\\b" },
   { state = "waiting", pattern = "(?m)^\\s*▼ (?:NORMAL|PLAN|YOLO|SYSADMIN)\\s+\\[ prev tab\\b" },
   { state = "waiting", pattern = "(?m)^ enter (?:finish|close)[ \\t]*$" },

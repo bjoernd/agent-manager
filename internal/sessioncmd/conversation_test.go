@@ -79,6 +79,38 @@ func TestTrackConversationTakesTheIDOrAHookInputField(t *testing.T) {
 	}
 }
 
+func TestTrackConversationRejectsIncompleteLifecycleArguments(t *testing.T) {
+	statusFile := filepath.Join(t.TempDir(), "abcd1234.status")
+	t.Setenv(hooks.EnvStatusFile, statusFile)
+	for _, args := range [][]string{
+		{"--tool", "crush", "--id", "conv-a", "--state", status.Working},
+		{"--tool", "crush", "--id", "conv-a", "--state-event", "end"},
+		{"--tool", "crush", "--id", "conv-a", "--state", status.Finished, "--state-event", "invalid"},
+	} {
+		err := TrackConversation(t.TempDir(), args, strings.NewReader(""))
+		if err == nil || err.Error() != trackConversationUsage {
+			t.Fatalf("%v error = %v, want usage", args, err)
+		}
+		if _, err := os.Stat(statusFile); !os.IsNotExist(err) {
+			t.Fatalf("%v wrote a status file: %v", args, err)
+		}
+	}
+}
+
+func TestTrackConversationEndReturnsARowLookupFailure(t *testing.T) {
+	configDir, _ := conversationStore(t)
+	runningAs(t, "missing-row", 0)
+	statusFile := filepath.Join(t.TempDir(), "missing-row.status")
+	t.Setenv(hooks.EnvStatusFile, statusFile)
+	args := []string{"--tool", "crush", "--id", "conv-a", "--state", status.Finished, "--state-event", "end"}
+	if err := TrackConversation(configDir, args, strings.NewReader("")); err == nil {
+		t.Fatal("completion for a missing row succeeded")
+	}
+	if _, err := os.Stat(statusFile); !os.IsNotExist(err) {
+		t.Fatalf("failed completion wrote a status file: %v", err)
+	}
+}
+
 func TestTrackConversationWritesStateOnlyForCurrentConversation(t *testing.T) {
 	configDir, st := conversationStore(t)
 	testenv.Must(t, st.CreateSession(store.Session{ID: "abcd1234", Name: "crush", Tool: "crush", Cwd: t.TempDir(), Status: status.Idle}))
@@ -144,7 +176,6 @@ func TestTrackConversationCompletionCannotReAdoptOldConversation(t *testing.T) {
 		if got := storedConversation(t, st, "abcd1234"); got != "conv-b" {
 			t.Fatalf("completion re-adopted %q", got)
 		}
-		testenv.Must(t, TrackConversation(configDir, []string{"--tool", "crush", "--key", "session_id", "--state", status.Working, "--state-event", "start"}, strings.NewReader(`{"session_id":"conv-b"}`)))
 		data, err := os.ReadFile(statusFile)
 		if err != nil {
 			t.Fatal(err)

@@ -286,7 +286,12 @@ func TestReadWhitelist(t *testing.T) {
 		t.Fatalf("trailing newline should trim to working, got %q, %v", got.State, ok)
 	}
 
-	for _, invalid := range []string{"garbage", "", "dead"} {
+	writeStatus("finished conv-a")
+	if got, ok := manager.Read("x"); !ok || got.State != status.Finished || got.ConversationID != "conv-a" {
+		t.Fatalf("conversation report = %+v, %v", got, ok)
+	}
+
+	for _, invalid := range []string{"garbage", "", "dead", "finished conv-a extra"} {
 		writeStatus(invalid)
 		if got, ok := manager.Read("x"); ok {
 			t.Fatalf("Read(%q) accepted %q, want rejection", invalid, got.State)

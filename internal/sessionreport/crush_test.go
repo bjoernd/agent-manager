@@ -1,15 +1,37 @@
 package sessionreport
 
 import (
+	"context"
+	"errors"
 	"os"
 	"path/filepath"
 	"runtime"
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
+	"github.com/YoanWai/agent-manager/internal/atomicfile"
 	"github.com/YoanWai/agent-manager/internal/mcpreg"
+	"github.com/YoanWai/agent-manager/internal/testenv"
 )
+
+func TestApplyCrushLockWaitHonorsRegistrationTimeout(t *testing.T) {
+	saved := crushReportingTimeout
+	crushReportingTimeout = 30 * time.Millisecond
+	t.Cleanup(func() { crushReportingTimeout = saved })
+	config := t.TempDir()
+	path := filepath.Join(config, "crushrc")
+	unlock, err := atomicfile.Lock(context.Background(), path)
+	testenv.Must(t, err)
+	defer func() { testenv.Must(t, unlock()) }()
+
+	target := Target{Exe: "/opt/bin/agent-manager", Cwd: t.TempDir()}
+	env := map[string]string{"CRUSH_GLOBAL_CONFIG": config}
+	if _, err := Apply("crush", target, "crush", env); !errors.Is(err, context.DeadlineExceeded) {
+		t.Fatalf("Apply error = %v, want deadline exceeded", err)
+	}
+}
 
 func TestApplyCrushWritesConversationHooks(t *testing.T) {
 	cwd := t.TempDir()
@@ -74,6 +96,11 @@ func TestApplyCrushPreservesManualMCPAndUnrelatedHooks(t *testing.T) {
 	if err := os.WriteFile(path, []byte(original), 0o640); err != nil {
 		t.Fatal(err)
 	}
+	originalInfo, err := os.Stat(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	originalMode := originalInfo.Mode().Perm()
 	target := Target{Exe: "/opt/bin/agent-manager", Cwd: cwd}
 	env := map[string]string{"CRUSH_GLOBAL_CONFIG": config}
 	if _, err := Apply("crush", target, "crush", env); err != nil {
@@ -94,8 +121,8 @@ func TestApplyCrushPreservesManualMCPAndUnrelatedHooks(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if info.Mode().Perm() != 0o640 {
-		t.Fatalf("crushrc mode = %o", info.Mode().Perm())
+	if info.Mode().Perm() != originalMode {
+		t.Fatalf("crushrc mode = %o want %o", info.Mode().Perm(), originalMode)
 	}
 }
 
@@ -117,6 +144,8 @@ func TestApplyCrushResolvesRelativeConfigInTheSessionDirectory(t *testing.T) {
 }
 
 func TestApplyCrushResolvesRelativeHomeInTheSessionDirectory(t *testing.T) {
+	t.Setenv("CRUSH_GLOBAL_CONFIG", "")
+	t.Setenv("XDG_CONFIG_HOME", "")
 	cwd := t.TempDir()
 	managerCwd := t.TempDir()
 	t.Chdir(managerCwd)
@@ -173,18 +202,19 @@ func TestCrushConfigWritesDoNotDropEitherBlock(t *testing.T) {
 		cwd := t.TempDir()
 		config := t.TempDir()
 		target := Target{Exe: "/opt/bin/agent-manager", Cwd: cwd}
-		env := map[string]string{"CRUSH_GLOBAL_CONFIG": config}
+		envA := map[string]string{"CRUSH_GLOBAL_CONFIG": config}
+		envB := map[string]string{"CRUSH_GLOBAL_CONFIG": config}
 		var wg sync.WaitGroup
 		wg.Add(2)
 		go func() {
 			defer wg.Done()
-			if _, err := mcpreg.Apply("crush", target.Exe, t.TempDir(), "crush", env, cwd); err != nil {
+			if _, err := mcpreg.Apply("crush", target.Exe, t.TempDir(), "crush", envA, cwd); err != nil {
 				t.Error(err)
 			}
 		}()
 		go func() {
 			defer wg.Done()
-			if _, err := Apply("crush", target, "crush", env); err != nil {
+			if _, err := Apply("crush", target, "crush", envB); err != nil {
 				t.Error(err)
 			}
 		}()

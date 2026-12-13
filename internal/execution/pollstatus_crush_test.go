@@ -8,6 +8,7 @@ import (
 
 	"github.com/YoanWai/agent-manager/internal/status"
 	"github.com/YoanWai/agent-manager/internal/store"
+	"github.com/YoanWai/agent-manager/internal/testenv"
 )
 
 func TestCrushInterruptReturnsIdle(t *testing.T) {
@@ -42,11 +43,12 @@ func TestCrushInterruptReturnsIdle(t *testing.T) {
 func TestCrushStaleStatusIsIgnored(t *testing.T) {
 	m := buildModel(t)
 	defaultEngine(t, m)
-	data, err := os.ReadFile("../status/testdata/crush/1.0.0/working.txt")
+	data, err := os.ReadFile("../status/testdata/crush/1.0.0/idle.txt")
 	if err != nil {
 		t.Fatal(err)
 	}
-	sess := store.Session{ID: "crush-stale", Tool: "crush", Status: status.Starting, AgentSessionID: "conv-b"}
+	sess := store.Session{ID: "crush-stale", Name: "crush-stale", Tool: "crush", Cwd: t.TempDir(), Status: status.Starting, AgentSessionID: "conv-b"}
+	testenv.Must(t, m.store.CreateSession(sess))
 	m.poller.statusSources["crush"] = "claude-hooks"
 	if err := os.MkdirAll(filepath.Dir(m.poller.hooks.StatusFile(sess.ID)), 0o755); err != nil {
 		t.Fatal(err)
@@ -54,8 +56,8 @@ func TestCrushStaleStatusIsIgnored(t *testing.T) {
 	if err := os.WriteFile(m.poller.hooks.StatusFile(sess.ID), []byte("finished conv-a"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	if got := deriveStatus(t, m, sess, string(data), true); got != status.Working {
-		t.Fatalf("stale completion = %q want working", got)
+	if got := deriveStatus(t, m, sess, string(data), true); got != status.Idle {
+		t.Fatalf("stale completion = %q want idle", got)
 	}
 	finished, err := os.ReadFile("../status/testdata/crush/1.0.0/finished.txt")
 	if err != nil {
@@ -66,6 +68,40 @@ func TestCrushStaleStatusIsIgnored(t *testing.T) {
 	}
 	if got := deriveStatus(t, m, sess, string(finished), true); got != status.Finished {
 		t.Fatalf("current completion = %q want finished", got)
+	}
+}
+
+func TestCrushWorkingReportUsesTheCurrentConversation(t *testing.T) {
+	m := buildModel(t)
+	defaultEngine(t, m)
+	data, err := os.ReadFile("../status/testdata/crush/1.0.0/finished.txt")
+	if err != nil {
+		t.Fatal(err)
+	}
+	stored := store.Session{ID: "crush-current", Name: "crush-current", Tool: "crush", Cwd: t.TempDir(), Status: status.Starting, AgentSessionID: "conv-b", AgentLaunchedAt: time.Now()}
+	testenv.Must(t, m.store.CreateSession(stored))
+	snapshot := stored
+	snapshot.AgentSessionID = "conv-a"
+	m.poller.statusSources["crush"] = "claude-hooks"
+	testenv.Must(t, os.MkdirAll(filepath.Dir(m.poller.hooks.StatusFile(stored.ID)), 0o755))
+	testenv.Must(t, os.WriteFile(m.poller.hooks.StatusFile(stored.ID), []byte("working conv-b"), 0o644))
+	if got := deriveStatus(t, m, snapshot, string(data), true); got != status.Working {
+		t.Fatalf("current conversation's working report = %q want working", got)
+	}
+}
+
+func TestCrushIdleReportYieldsToAnOpenDialog(t *testing.T) {
+	m := buildModel(t)
+	defaultEngine(t, m)
+	data, err := os.ReadFile("../status/testdata/crush/1.0.0/model-picker.txt")
+	if err != nil {
+		t.Fatal(err)
+	}
+	sess := store.Session{ID: "crush-dialog", Tool: "crush", Status: status.Idle, AgentLaunchedAt: time.Now()}
+	m.poller.statusSources["crush"] = "claude-hooks"
+	writeHookStatus(t, m, sess.ID, status.Idle)
+	if got := deriveStatus(t, m, sess, string(data), true); got != status.Waiting {
+		t.Fatalf("open model picker = %q want waiting", got)
 	}
 }
 

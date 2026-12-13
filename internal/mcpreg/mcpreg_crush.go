@@ -1,6 +1,7 @@
 package mcpreg
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"io/fs"
@@ -18,7 +19,7 @@ const crushMCPBegin = "# Begin agent-manager MCP registration"
 const crushMCPEnd = "# End agent-manager MCP registration"
 
 var crushManualRegistration = regexp.MustCompile(`(?m)^\s*mcp\s+add\s+agent-manager(?:\s|$)`)
-var crushSessionForwarding = regexp.MustCompile(`--env\s+AGENT_MANAGER_SESSION_ID\s+"?\$\{?AGENT_MANAGER_SESSION_ID\}?"?`)
+var crushSessionForwarding = regexp.MustCompile(`--env\s+AGENT_MANAGER_SESSION_ID\s+"?\$\{?AGENT_MANAGER_SESSION_ID\}?"?(?:\s|$)`)
 
 func crushConfigPath(env map[string]string, cwd ...string) (string, error) {
 	resolve := func(dir string) string {
@@ -59,7 +60,7 @@ func crushEnvironment(env map[string]string, key string) string {
 
 // Crush reads MCP declarations from Bash configuration. The managed block
 // expands the session id at launch rather than persisting the first row's id.
-func ensureCrushRegistered(exe string, env map[string]string, cwd ...string) error {
+func ensureCrushRegistered(ctx context.Context, exe string, env map[string]string, cwd ...string) error {
 	path, err := crushConfigPath(env, cwd...)
 	if err != nil {
 		return err
@@ -74,7 +75,7 @@ func ensureCrushRegistered(exe string, env map[string]string, cwd ...string) err
 	} else if err != nil && !errors.Is(err, fs.ErrNotExist) {
 		return err
 	}
-	unlock, err := atomicfile.Lock(path)
+	unlock, err := atomicfile.Lock(ctx, path)
 	if err != nil {
 		return err
 	}
@@ -108,7 +109,7 @@ func validateCrushManualEntries(data []byte) error {
 	if len(entries) > 1 {
 		return errors.New("multiple agent-manager MCP entries found; keep only one")
 	}
-	managed := strings.Count(string(data), crushMCPBegin) == 1
+	managed := crushMarkerCount(data, crushMCPBegin) == 1
 	for _, entry := range entries {
 		if !crushSessionForwarding.MatchString(entry) {
 			return errors.New("the agent-manager MCP entry must forward AGENT_MANAGER_SESSION_ID; replace it with the managed block")
@@ -123,12 +124,12 @@ func validateCrushManualEntries(data []byte) error {
 func crushManualEntries(data []byte) []string {
 	var entries []string
 	managed := false
-	for _, line := range strings.Split(string(data), "\n") {
-		switch line {
-		case crushMCPBegin:
+	for _, line := range crushLogicalLines(data) {
+		if crushMarkerEqual(line, crushMCPBegin) {
 			managed = true
 			continue
-		case crushMCPEnd:
+		}
+		if crushMarkerEqual(line, crushMCPEnd) {
 			managed = false
 			continue
 		}
@@ -139,20 +140,67 @@ func crushManualEntries(data []byte) []string {
 	return entries
 }
 
+func crushLogicalLines(data []byte) []string {
+	var lines []string
+	continuing := false
+	for _, line := range strings.Split(string(data), "\n") {
+		trimmed := strings.TrimSpace(line)
+		if continuing {
+			lines[len(lines)-1] += " " + trimmed
+		} else {
+			lines = append(lines, trimmed)
+		}
+		continuing = strings.HasSuffix(trimmed, "\\")
+	}
+	return lines
+}
+
+func crushMarkerEqual(line, marker string) bool {
+	return strings.TrimSpace(line) == marker
+}
+
+func crushMarkerCount(data []byte, marker string) int {
+	count := 0
+	for _, line := range strings.Split(string(data), "\n") {
+		if crushMarkerEqual(line, marker) {
+			count++
+		}
+	}
+	return count
+}
+
+func crushMarkerRange(text, beginMarker, endMarker string) (int, int) {
+	start, stop := 0, 0
+	offset := 0
+	for _, line := range strings.SplitAfter(text, "\n") {
+		lineEnd := offset + len(line)
+		if strings.HasSuffix(line, "\n") {
+			lineEnd--
+		}
+		switch {
+		case crushMarkerEqual(line, beginMarker):
+			start = offset
+		case crushMarkerEqual(line, endMarker):
+			stop = lineEnd
+		}
+		offset += len(line)
+	}
+	return start, stop
+}
+
 func crushrcWithServer(data []byte, exe string) ([]byte, error) {
 	text := string(data)
-	begin, end := strings.Count(text, crushMCPBegin), strings.Count(text, crushMCPEnd)
+	begin, end := crushMarkerCount(data, crushMCPBegin), crushMarkerCount(data, crushMCPEnd)
 	if begin != end || begin > 1 {
 		return nil, errors.New("unpaired agent-manager MCP registration markers")
 	}
 	block := crushMCPBegin + "\n" + crushMCPEntry(exe) + "\n" + crushMCPEnd
 	if begin == 1 {
-		start := strings.Index(text, crushMCPBegin)
-		stop := strings.Index(text, crushMCPEnd)
+		start, stop := crushMarkerRange(text, crushMCPBegin, crushMCPEnd)
 		if start > stop {
 			return nil, errors.New("reversed agent-manager MCP registration markers")
 		}
-		return []byte(text[:start] + block + text[stop+len(crushMCPEnd):]), nil
+		return []byte(text[:start] + block + text[stop:]), nil
 	}
 	if len(crushManualEntries(data)) > 0 {
 		return data, nil

@@ -1,6 +1,7 @@
 package sessionreport
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"io/fs"
@@ -9,6 +10,7 @@ import (
 	"regexp"
 	"runtime"
 	"strings"
+	"time"
 
 	"github.com/YoanWai/agent-manager/internal/atomicfile"
 )
@@ -16,10 +18,12 @@ import (
 const crushReportBegin = "# Begin agent-manager conversation reporting"
 const crushReportEnd = "# End agent-manager conversation reporting"
 
+var crushReportingTimeout = 2 * time.Minute
+
 // ensureCrushReporting keeps both lifecycle hooks in Crush's global Bash
 // configuration. SessionStart names a new conversation; TurnStart names the
 // conversation after an interactive resume or picker switch.
-func ensureCrushReporting(target Target, env map[string]string) error {
+func ensureCrushReporting(ctx context.Context, target Target, env map[string]string) error {
 	path, err := crushConfigPath(env, target.Cwd)
 	if err != nil {
 		return err
@@ -33,7 +37,7 @@ func ensureCrushReporting(target Target, env map[string]string) error {
 	} else if err != nil && !errors.Is(err, fs.ErrNotExist) {
 		return err
 	}
-	unlock, err := atomicfile.Lock(path)
+	unlock, err := atomicfile.Lock(ctx, path)
 	if err != nil {
 		return err
 	}

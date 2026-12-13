@@ -9,6 +9,7 @@
 package sessionreport
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -71,7 +72,9 @@ func Apply(style string, target Target, command string, env map[string]string) (
 	case "copilot":
 		return withCopilotPlugin(target.Exe, target.HooksDir, command)
 	case "crush":
-		return command, ensureCrushReporting(target, env)
+		ctx, cancel := context.WithTimeout(context.Background(), crushReportingTimeout)
+		defer cancel()
+		return command, ensureCrushReporting(ctx, target, env)
 	case "gemini":
 		return wireGemini(target, command, env)
 	default:
