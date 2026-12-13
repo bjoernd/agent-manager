@@ -90,6 +90,11 @@ mcp add other --type stdio --command other
 	if err := os.WriteFile(path, []byte(original), 0o640); err != nil {
 		t.Fatal(err)
 	}
+	originalInfo, err := os.Stat(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	originalMode := originalInfo.Mode().Perm()
 	env := map[string]string{"CRUSH_GLOBAL_CONFIG": config}
 	if _, err := Apply("crush", "/opt/agent-manager", t.TempDir(), "crush", env); err != nil {
 		t.Fatal(err)
@@ -112,8 +117,8 @@ mcp add other --type stdio --command other
 	if err != nil {
 		t.Fatal(err)
 	}
-	if info.Mode().Perm() != 0o640 {
-		t.Fatalf("crushrc mode = %o", info.Mode().Perm())
+	if info.Mode().Perm() != originalMode {
+		t.Fatalf("crushrc mode = %o want %o", info.Mode().Perm(), originalMode)
 	}
 }
 
