@@ -52,7 +52,11 @@ func TestCrushDialogControlsBehindComposerBorder(t *testing.T) {
 	engine := defaultEngine(t)
 	pane := crushFrame(t, "model-picker")
 	pane = strings.Replace(pane, "   > Ready!", "   > │ DeepSeek V4.1 Flash 1017", 1)
-	pane = strings.Replace(pane, "                                   │ enter confirm", " ::: │ enter confirm", 1)
+	beforeControls := pane
+	pane = strings.Replace(pane, "                                  │ enter confirm", " ::: │ enter confirm", 1)
+	if pane == beforeControls {
+		t.Fatal("composer-border replacement did not change the fixture")
+	}
 	if got, _ := engine.Match("crush", pane); got != Waiting {
 		t.Fatalf("dialog controls behind composer border = %q want waiting", got)
 	}

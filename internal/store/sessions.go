@@ -360,7 +360,9 @@ func (s *Store) SwapStatus(id, newStatus string) (previous string, err error) {
 // announcing what it derived from a pane it cannot see. It also reports
 // whether this write is what moved the stored status: managers sharing a
 // server derive the same transition, and only one of them may announce it.
-func (s *Store) UpdateStatusOnSocket(id, newStatus, socket string) (written, changed bool, previous string, err error) {
+// A nonempty conversationID also guards the write against a switch that
+// happened after the report was read.
+func (s *Store) UpdateStatusOnSocket(id, newStatus, socket, conversationID string) (written, changed bool, previous string, err error) {
 	tx, err := s.db.Begin()
 	if err != nil {
 		return false, false, "", err
@@ -373,9 +375,22 @@ func (s *Store) UpdateStatusOnSocket(id, newStatus, socket string) (written, cha
 	if err != nil {
 		return false, false, "", err
 	}
-	if _, err := tx.Exec(`UPDATE sessions SET status = ?, last_status_at = ? WHERE id = ?`,
-		newStatus, encodeTime(time.Now()), id); err != nil {
+	query := `UPDATE sessions SET status = ?, last_status_at = ? WHERE id = ?`
+	args := []any{newStatus, encodeTime(time.Now()), id}
+	if conversationID != "" {
+		query += ` AND agent_session_id = ?`
+		args = append(args, conversationID)
+	}
+	result, err := tx.Exec(query, args...)
+	if err != nil {
 		return false, false, "", err
+	}
+	affected, err := result.RowsAffected()
+	if err != nil {
+		return false, false, "", err
+	}
+	if affected == 0 {
+		return false, false, "", nil
 	}
 	return true, previous != newStatus, previous, tx.Commit()
 }

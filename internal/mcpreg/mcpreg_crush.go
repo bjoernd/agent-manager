@@ -19,7 +19,7 @@ const crushMCPBegin = "# Begin agent-manager MCP registration"
 const crushMCPEnd = "# End agent-manager MCP registration"
 
 var crushManualRegistration = regexp.MustCompile(`(?m)^\s*mcp\s+add\s+agent-manager(?:\s|$)`)
-var crushSessionForwarding = regexp.MustCompile(`--env\s+AGENT_MANAGER_SESSION_ID\s+"?\$\{?AGENT_MANAGER_SESSION_ID\}?"?(?:\s|$)`)
+var crushSessionForwarding = regexp.MustCompile(`--env\s+AGENT_MANAGER_SESSION_ID\s+(?:"\$\{AGENT_MANAGER_SESSION_ID\}"|\$\{AGENT_MANAGER_SESSION_ID\}|"\$AGENT_MANAGER_SESSION_ID"|\$AGENT_MANAGER_SESSION_ID)(?:\s|;|$)`)
 
 func crushConfigPath(env map[string]string, cwd ...string) (string, error) {
 	resolve := func(dir string) string {
@@ -150,7 +150,7 @@ func crushLogicalLines(data []byte) []string {
 		} else {
 			lines = append(lines, trimmed)
 		}
-		continuing = strings.HasSuffix(trimmed, "\\")
+		continuing = !strings.HasPrefix(trimmed, "#") && strings.HasSuffix(trimmed, "\\")
 	}
 	return lines
 }

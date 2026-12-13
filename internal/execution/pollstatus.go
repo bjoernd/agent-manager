@@ -1,6 +1,8 @@
 package execution
 
 import (
+	"database/sql"
+	"errors"
 	"time"
 
 	"github.com/YoanWai/agent-manager/internal/hooks"
@@ -61,6 +63,7 @@ func (p *Runner) waitingScreen(tool, pane string) string {
 }
 
 func (p *Runner) paneVerdict(sess store.Session, pane string, agentAlive bool, paneHashes map[string]uint64) (string, error) {
+	delete(p.statusConversations, sess.ID)
 	text := p.engine.Plain(sess.Tool, pane)
 	region, hasRegion := p.engine.ActivityRegion(sess.Tool, text)
 	var regionHash uint64
@@ -77,14 +80,22 @@ func (p *Runner) paneVerdict(sess store.Session, pane string, agentAlive bool, p
 			}
 		} else if report, ok := p.hooks.Read(sess.ID); ok && report.State != hooks.Submitted {
 			currentConversation := sess.AgentSessionID
+			deleted := false
 			if report.ConversationID != "" && report.ConversationID != currentConversation {
 				current, err := p.store.Get(sess.ID)
-				if err != nil {
+				switch {
+				case errors.Is(err, sql.ErrNoRows):
+					deleted = true
+				case err != nil:
 					return "", err
+				default:
+					currentConversation = current.AgentSessionID
 				}
-				currentConversation = current.AgentSessionID
 			}
-			if report.ConversationID == "" || report.ConversationID == currentConversation {
+			if !deleted && (report.ConversationID == "" || report.ConversationID == currentConversation) {
+				if report.ConversationID != "" {
+					p.statusConversations[sess.ID] = report.ConversationID
+				}
 				// A submit can be turned away by a hook, which leaves nothing
 				// after it, so the pane decides until a turn event lands.
 				return p.applyHookStatus(sess, text, report.State), nil
@@ -207,7 +218,7 @@ func (p *Runner) applyHookStatus(sess store.Session, text, hookStatus string) st
 	paneStatus, matched := p.engine.Match(sess.Tool, text)
 	switch hookStatus {
 	case status.Idle:
-		if matched && paneStatus == status.Waiting {
+		if sess.Tool == "crush" && matched && paneStatus == status.Waiting {
 			return status.Waiting
 		}
 	case status.Finished:

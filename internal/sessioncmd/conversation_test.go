@@ -1,6 +1,7 @@
 package sessioncmd
 
 import (
+	"context"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -10,6 +11,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/YoanWai/agent-manager/internal/atomicfile"
 	"github.com/YoanWai/agent-manager/internal/hooks"
 	"github.com/YoanWai/agent-manager/internal/status"
 	"github.com/YoanWai/agent-manager/internal/store"
@@ -108,6 +110,37 @@ func TestTrackConversationEndReturnsARowLookupFailure(t *testing.T) {
 	}
 	if _, err := os.Stat(statusFile); !os.IsNotExist(err) {
 		t.Fatalf("failed completion wrote a status file: %v", err)
+	}
+}
+
+func TestTrackConversationLockTimeoutWritesNoStatus(t *testing.T) {
+	configDir, st := conversationStore(t)
+	testenv.Must(t, st.CreateSession(store.Session{ID: "abcd1234", Name: "crush", Tool: "crush", Cwd: t.TempDir(), Status: status.Idle}))
+	runningAs(t, "abcd1234", 0)
+	statusFile := filepath.Join(t.TempDir(), "abcd1234.status")
+	t.Setenv(hooks.EnvStatusFile, statusFile)
+	unlock, err := atomicfile.Lock(context.Background(), statusFile)
+	testenv.Must(t, err)
+	defer func() { testenv.Must(t, unlock()) }()
+	args := []string{"--tool", "crush", "--id", "conv-a", "--state", status.Working, "--state-event", "start"}
+	if err := TrackConversation(configDir, args, strings.NewReader("")); err == nil {
+		t.Fatal("state report succeeded while its lock was held")
+	}
+	if _, err := os.Stat(statusFile); !os.IsNotExist(err) {
+		t.Fatalf("lock timeout wrote a status file: %v", err)
+	}
+}
+
+func TestTrackConversationReturnsAStatusWriteFailure(t *testing.T) {
+	configDir, st := conversationStore(t)
+	testenv.Must(t, st.CreateSession(store.Session{ID: "abcd1234", Name: "crush", Tool: "crush", Cwd: t.TempDir(), Status: status.Idle}))
+	runningAs(t, "abcd1234", 0)
+	statusFile := filepath.Join(t.TempDir(), "abcd1234.status")
+	testenv.Must(t, os.Mkdir(statusFile, 0o700))
+	t.Setenv(hooks.EnvStatusFile, statusFile)
+	args := []string{"--tool", "crush", "--id", "conv-a", "--state", status.Working, "--state-event", "start"}
+	if err := TrackConversation(configDir, args, strings.NewReader("")); err == nil {
+		t.Fatal("state report succeeded with a directory at the status path")
 	}
 }
 

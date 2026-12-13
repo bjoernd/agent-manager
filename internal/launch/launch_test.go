@@ -519,15 +519,20 @@ func TestAssembleCarriesTheDirectiveOverAPastedImagePath(t *testing.T) {
 	}
 }
 
-func TestCrushLaunchStartsWithIdleHookStatus(t *testing.T) {
-	if runtime.GOOS == "windows" {
-		t.Skip("fake crush executable is a shell script")
-	}
+func fakeCrush(t *testing.T) {
+	t.Helper()
 	bin := t.TempDir()
 	script := "#!/bin/sh\nif [ \"$1\" = --version ]; then echo 'crush version v1.0.0'; exit 0; fi\nexec sleep 30\n"
 	testenv.Must(t, os.WriteFile(filepath.Join(bin, "crush"), []byte(script), 0o755))
 	t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
 	t.Setenv("CRUSH_GLOBAL_CONFIG", t.TempDir())
+}
+
+func TestCrushLaunchStartsWithIdleHookStatus(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("fake crush executable is a shell script")
+	}
+	fakeCrush(t)
 	cfg, err := config.Default()
 	testenv.Must(t, err)
 	tool := cfg.Tools["crush"]
@@ -545,6 +550,45 @@ func TestCrushLaunchStartsWithIdleHookStatus(t *testing.T) {
 	}
 	if string(data) != "idle" {
 		t.Fatalf("initial status = %q want idle", data)
+	}
+}
+
+func TestCrushLaunchReturnsAnIdleStatusWriteFailure(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("fake crush executable is a shell script")
+	}
+	fakeCrush(t)
+	cfg, err := config.Default()
+	testenv.Must(t, err)
+	tool := cfg.Tools["crush"]
+	manager := hooks.NewManager(t.TempDir())
+	testenv.Must(t, os.MkdirAll(manager.Dir(), 0o755))
+	testenv.Must(t, os.Mkdir(manager.StatusFile("abcd1234"), 0o700))
+	if _, _, _, err := Environment(manager, "crush", tool, tool.Command, "abcd1234", t.TempDir(), time.Time{}, nil); err == nil {
+		t.Fatal("Environment succeeded with a directory at the idle status path")
+	}
+}
+
+func TestCrushLaunchWithoutConversationTrackingWritesNoIdleStatus(t *testing.T) {
+	if tracksConversations {
+		t.Skip("conversation tracking is enabled on this platform")
+	}
+	bin := t.TempDir()
+	executable := "crush"
+	if runtime.GOOS == "windows" {
+		executable += ".bat"
+	}
+	testenv.Must(t, os.WriteFile(filepath.Join(bin, executable), nil, 0o755))
+	t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
+	tool := config.Tool{Command: "crush", SessionReport: "crush"}
+	manager := hooks.NewManager(t.TempDir())
+	_, env, _, err := Environment(manager, "crush", tool, tool.Command, "abcd1234", t.TempDir(), time.Time{}, nil)
+	testenv.Must(t, err)
+	if env["AGENT_MANAGER_STATUS_FILE"] != "" {
+		t.Fatalf("status path = %q, want tracking disabled", env["AGENT_MANAGER_STATUS_FILE"])
+	}
+	if _, err := os.Stat(manager.StatusFile("abcd1234")); !os.IsNotExist(err) {
+		t.Fatalf("idle status exists with tracking disabled: %v", err)
 	}
 }
 

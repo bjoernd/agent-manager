@@ -22,7 +22,7 @@ func Lock(ctx context.Context, path string) (func() error, error) {
 	overlapped := new(windows.Overlapped)
 	err = retryLock(ctx, func() (bool, error) {
 		err := windows.LockFileEx(windows.Handle(file.Fd()), windows.LOCKFILE_EXCLUSIVE_LOCK|windows.LOCKFILE_FAIL_IMMEDIATELY, 0, 1, 0, overlapped)
-		if errors.Is(err, windows.ERROR_LOCK_VIOLATION) || errors.Is(err, windows.ERROR_IO_PENDING) {
+		if errors.Is(err, windows.ERROR_LOCK_VIOLATION) {
 			return false, nil
 		}
 		return err == nil, err

@@ -71,6 +71,36 @@ func TestCrushStaleStatusIsIgnored(t *testing.T) {
 	}
 }
 
+func TestCrushHookReportForADeletedRowFallsBackToThePane(t *testing.T) {
+	m := buildModel(t)
+	defaultEngine(t, m)
+	data, err := os.ReadFile("../status/testdata/crush/1.0.0/idle.txt")
+	if err != nil {
+		t.Fatal(err)
+	}
+	sess := store.Session{ID: "crush-deleted", Tool: "crush", Status: status.Starting, AgentSessionID: "conv-b"}
+	m.poller.statusSources["crush"] = "claude-hooks"
+	testenv.Must(t, os.MkdirAll(filepath.Dir(m.poller.hooks.StatusFile(sess.ID)), 0o755))
+	testenv.Must(t, os.WriteFile(m.poller.hooks.StatusFile(sess.ID), []byte("finished conv-a"), 0o644))
+	if got, err := m.poller.paneVerdict(sess, string(data), true, map[string]uint64{}); err != nil || got != status.Idle {
+		t.Fatalf("deleted row verdict = %q, %v; want idle", got, err)
+	}
+}
+
+func TestCrushHookConversationLookupFailureIsReturned(t *testing.T) {
+	m := buildModel(t)
+	defaultEngine(t, m)
+	stored := store.Session{ID: "crush-lookup-error", Name: "crush-lookup-error", Tool: "crush", Cwd: t.TempDir(), Status: status.Starting, AgentSessionID: "conv-b"}
+	testenv.Must(t, m.store.CreateSession(stored))
+	m.poller.statusSources["crush"] = "claude-hooks"
+	testenv.Must(t, os.MkdirAll(filepath.Dir(m.poller.hooks.StatusFile(stored.ID)), 0o755))
+	testenv.Must(t, os.WriteFile(m.poller.hooks.StatusFile(stored.ID), []byte("working conv-a"), 0o644))
+	testenv.Must(t, m.store.Close())
+	if _, err := m.poller.paneVerdict(stored, "", true, map[string]uint64{}); err == nil {
+		t.Fatal("conversation lookup returned no error after the store failed")
+	}
+}
+
 func TestCrushWorkingReportUsesTheCurrentConversation(t *testing.T) {
 	m := buildModel(t)
 	defaultEngine(t, m)
