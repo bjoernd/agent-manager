@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -75,6 +76,82 @@ func TestTrackConversationTakesTheIDOrAHookInputField(t *testing.T) {
 	}
 	if err := TrackConversation(configDir, []string{"--tool", "pi", "--key", "conversationId"}, strings.NewReader(input)); err == nil {
 		t.Fatal("hook input without the field was accepted")
+	}
+}
+
+func TestTrackConversationWritesStateOnlyForCurrentConversation(t *testing.T) {
+	configDir, st := conversationStore(t)
+	testenv.Must(t, st.CreateSession(store.Session{ID: "abcd1234", Name: "crush", Tool: "crush", Cwd: t.TempDir(), Status: status.Idle}))
+	runningAs(t, "abcd1234", 0)
+	statusFile := filepath.Join(t.TempDir(), "hooks", "abcd1234.status")
+	t.Setenv(hooks.EnvStatusFile, statusFile)
+	if err := os.MkdirAll(filepath.Dir(statusFile), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	for _, tc := range []struct{ conversation, state, event string }{
+		{"conv-a", status.Working, "start"},
+		{"conv-b", status.Working, "start"},
+	} {
+		args := []string{"--tool", "crush", "--key", "session_id", "--state", tc.state, "--state-event", tc.event}
+		input := `{"session_id":"` + tc.conversation + `"}`
+		testenv.Must(t, TrackConversation(configDir, args, strings.NewReader(input)))
+	}
+	testenv.Must(t, TrackConversation(configDir, []string{"--tool", "crush", "--key", "session_id", "--state", status.Finished, "--state-event", "end"}, strings.NewReader(`{"session_id":"conv-a"}`)))
+	data, err := os.ReadFile(statusFile)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(data) != status.Working+" conv-b" {
+		t.Fatalf("an old turn's completion changed status to %q", data)
+	}
+	testenv.Must(t, TrackConversation(configDir, []string{"--tool", "crush", "--key", "session_id", "--state", status.Finished, "--state-event", "end"}, strings.NewReader(`{"session_id":"conv-b"}`)))
+	data, err = os.ReadFile(statusFile)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(data) != status.Finished+" conv-b" {
+		t.Fatalf("current turn's completion = %q want finished", data)
+	}
+	t.Logf("status file %s: %q", statusFile, data)
+	report, ok := hooks.NewManager(filepath.Dir(filepath.Dir(statusFile))).Read("abcd1234")
+	if !ok || report.State != status.Finished || report.ConversationID != "conv-b" {
+		t.Fatalf("hooks.Read = %+v, %v, want finished conv-b", report, ok)
+	}
+}
+
+func TestTrackConversationCompletionCannotReAdoptOldConversation(t *testing.T) {
+	for range 20 {
+		configDir, st := conversationStore(t)
+		testenv.Must(t, st.CreateSession(store.Session{ID: "abcd1234", Name: "crush", Tool: "crush", Cwd: t.TempDir(), Status: status.Idle}))
+		runningAs(t, "abcd1234", 0)
+		statusFile := filepath.Join(t.TempDir(), "hooks", "abcd1234.status")
+		t.Setenv(hooks.EnvStatusFile, statusFile)
+		if err := os.MkdirAll(filepath.Dir(statusFile), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		testenv.Must(t, TrackConversation(configDir, []string{"--tool", "crush", "--key", "session_id", "--state", status.Working, "--state-event", "start"}, strings.NewReader(`{"session_id":"conv-a"}`)))
+		var wg sync.WaitGroup
+		wg.Add(2)
+		go func() {
+			defer wg.Done()
+			testenv.Must(t, TrackConversation(configDir, []string{"--tool", "crush", "--key", "session_id", "--state", status.Finished, "--state-event", "end"}, strings.NewReader(`{"session_id":"conv-a"}`)))
+		}()
+		go func() {
+			defer wg.Done()
+			testenv.Must(t, TrackConversation(configDir, []string{"--tool", "crush", "--key", "session_id", "--state", status.Working, "--state-event", "start"}, strings.NewReader(`{"session_id":"conv-b"}`)))
+		}()
+		wg.Wait()
+		if got := storedConversation(t, st, "abcd1234"); got != "conv-b" {
+			t.Fatalf("completion re-adopted %q", got)
+		}
+		testenv.Must(t, TrackConversation(configDir, []string{"--tool", "crush", "--key", "session_id", "--state", status.Working, "--state-event", "start"}, strings.NewReader(`{"session_id":"conv-b"}`)))
+		data, err := os.ReadFile(statusFile)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if string(data) != status.Working+" conv-b" {
+			t.Fatalf("status = %q want %q", data, status.Working+" conv-b")
+		}
 	}
 }
 

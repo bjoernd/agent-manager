@@ -203,8 +203,9 @@ func (m *Manager) WriteInstallScript(id, body string) (string, error) {
 // Report is the state a session's hooks last wrote and when they wrote it,
 // which tells one report from the next when both carry the same state.
 type Report struct {
-	State string
-	At    time.Time
+	State          string
+	ConversationID string
+	At             time.Time
 }
 
 // TurnStarted reports a state only an event inside a turn writes.
@@ -230,10 +231,18 @@ func (m *Manager) Read(id string) (Report, bool) {
 	if err != nil {
 		return Report{}, false
 	}
-	state := strings.TrimSpace(string(raw))
+	fields := strings.Fields(string(raw))
+	if len(fields) == 0 || len(fields) > 2 {
+		return Report{}, false
+	}
+	state := fields[0]
+	conversationID := ""
+	if len(fields) == 2 {
+		conversationID = fields[1]
+	}
 	switch state {
 	case Submitted, status.Working, status.Waiting, status.Finished, status.Idle, status.Errored:
-		return Report{State: state, At: info.ModTime()}, true
+		return Report{State: state, ConversationID: conversationID, At: info.ModTime()}, true
 	}
 	return Report{}, false
 }

@@ -18,7 +18,7 @@ import (
 	"github.com/YoanWai/agent-manager/internal/store"
 )
 
-const trackConversationUsage = "usage: agent-manager track-conversation --tool <tool> (--id <id> | --key <json-field> [--unless <json-field>] [--source <json-field>])"
+const trackConversationUsage = "usage: agent-manager track-conversation --tool <tool> (--id <id> | --key <json-field> [--unless <json-field>] [--source <json-field>]) [--state <state> --state-event <start|end>]"
 
 // A report can arrive before the row it names exists, since a spawn creates
 // the row once the pane is up. The wait stays short because the agent that
@@ -47,7 +47,9 @@ func TrackConversation(configDir string, args []string, stdin io.Reader) error {
 	unless := set.String("unless", "", "a field of the JSON input that marks a report from a subagent, which is not the conversation the pane shows")
 	source := set.String("source", "", "a field of the JSON input that says how the conversation started, where clear moves the session even from outside its pane")
 	spawned := set.Bool("spawned", false, "the CLI may run its agent below the process its launch started, in its process group")
-	if err := set.Parse(args); err != nil || set.NArg() > 0 || *tool == "" || (*id == "") == (*key == "") || (*unless != "" && *key == "") || (*source != "" && *key == "") {
+	state := set.String("state", "", "the lifecycle state to write when the reported conversation is still current")
+	stateEvent := set.String("state-event", "", "whether the lifecycle state starts or ends a turn")
+	if err := set.Parse(args); err != nil || set.NArg() > 0 || *tool == "" || (*id == "") == (*key == "") || (*unless != "" && *key == "") || (*source != "" && *key == "") || (*state == "") != (*stateEvent == "") || (*stateEvent != "" && *stateEvent != "start" && *stateEvent != "end") {
 		return errors.New(trackConversationUsage)
 	}
 	var input []byte
@@ -103,7 +105,23 @@ func TrackConversation(configDir string, args []string, stdin io.Reader) error {
 			return err
 		}
 	}
-	return reportConversation(st, row, *tool, reported, launch, reportWait)
+	if *stateEvent == "end" {
+		current, err := st.Get(row)
+		if err != nil {
+			return err
+		}
+		if current.AgentSessionID != reported {
+			return nil
+		}
+		return os.WriteFile(os.Getenv(hooks.EnvStatusFile), []byte(*state+" "+reported), 0o644)
+	}
+	if err := reportConversation(st, row, *tool, reported, launch, reportWait); err != nil {
+		return err
+	}
+	if *state == "" {
+		return nil
+	}
+	return os.WriteFile(os.Getenv(hooks.EnvStatusFile), []byte(*state+" "+reported), 0o644)
 }
 
 // reportedByLaunchedAgent asks whether reporter, the process that ran this
