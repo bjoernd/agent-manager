@@ -574,12 +574,13 @@ func TestCrushLaunchWithoutConversationTrackingWritesNoIdleStatus(t *testing.T) 
 		t.Skip("conversation tracking is enabled on this platform")
 	}
 	bin := t.TempDir()
-	executable := "crush"
-	if runtime.GOOS == "windows" {
-		executable += ".bat"
+	// npm installs a .ps1 beside every .cmd; a batch shim alone fails
+	// installation validation.
+	for _, name := range []string{"crush.cmd", "crush.ps1"} {
+		testenv.Must(t, os.WriteFile(filepath.Join(bin, name), nil, 0o755))
 	}
-	testenv.Must(t, os.WriteFile(filepath.Join(bin, executable), nil, 0o755))
 	t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
+	t.Setenv("CRUSH_GLOBAL_CONFIG", t.TempDir())
 	tool := config.Tool{Command: "crush", SessionReport: "crush"}
 	manager := hooks.NewManager(t.TempDir())
 	_, env, _, err := Environment(manager, "crush", tool, tool.Command, "abcd1234", t.TempDir(), time.Time{}, nil)
