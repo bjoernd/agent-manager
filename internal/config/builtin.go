@@ -700,6 +700,8 @@ rules = [
 
 [tools.crush]
 command = "crush"
+# Nerd Fonts has no Crush mark; the heart is the one its logo draws
+icon = "\uF02D1"
 minimum_version = "1.0.0"
 session_report = "crush"
 status_source = "claude-hooks"
