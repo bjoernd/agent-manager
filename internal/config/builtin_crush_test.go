@@ -27,7 +27,7 @@ func TestCrushDefaults(t *testing.T) {
 		t.Fatalf("Crush MCP = %q want crush", tool.MCP)
 	}
 	// The heart of Crush's logo: md-heart, in every Nerd Fonts 3.x release.
-	if tool.Icon != "\uF02D1" {
+	if icon := []rune(tool.Icon); string(icon) != "\U000F02D1" {
 		t.Fatalf("Crush agent icon = %q want U+F02D1", tool.Icon)
 	}
 	if tool.SessionIDFlag != "" || tool.ResumePickerCommand != "" || tool.ForkCommand != "" || tool.ForkKeys != "" {
