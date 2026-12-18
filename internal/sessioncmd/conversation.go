@@ -121,10 +121,10 @@ func TrackConversation(configDir string, args []string, stdin io.Reader) error {
 		if err != nil {
 			return err
 		}
-		if current.AgentSessionID != reported {
+		if current.AgentSessionID != reported || store.LaunchStamp(current.AgentLaunchedAt) != launch {
 			return nil
 		}
-		return atomicfile.WriteFile(os.Getenv(hooks.EnvStatusFile), []byte(*state+" "+reported), 0o644)
+		return writeHookStatus(os.Getenv(hooks.EnvStatusFile), *state, reported, launch)
 	}
 	if err := reportConversation(st, row, *tool, reported, launch, reportWait); err != nil {
 		return err
@@ -132,7 +132,23 @@ func TrackConversation(configDir string, args []string, stdin io.Reader) error {
 	if *state == "" {
 		return nil
 	}
-	return atomicfile.WriteFile(os.Getenv(hooks.EnvStatusFile), []byte(*state+" "+reported), 0o644)
+	current, err := st.Get(row)
+	if err != nil {
+		return err
+	}
+	if store.LaunchStamp(current.AgentLaunchedAt) != launch {
+		return nil
+	}
+	return writeHookStatus(os.Getenv(hooks.EnvStatusFile), *state, reported, launch)
+}
+
+// writeHookStatus leaves a lifecycle state for the poller with the
+// conversation and the launch it speaks for. A row switches conversations
+// within a launch, and a revive hands its conversation to a new launch, so
+// the state alone would let an old turn's end, or the outgoing launch's last
+// report, stand for the row.
+func writeHookStatus(path, state, conversation string, launch int64) error {
+	return atomicfile.WriteFile(path, []byte(state+" "+conversation+" "+strconv.FormatInt(launch, 10)), 0o644)
 }
 
 // reportedByLaunchedAgent asks whether reporter, the process that ran this

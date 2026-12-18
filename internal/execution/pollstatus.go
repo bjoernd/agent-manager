@@ -78,9 +78,13 @@ func (p *Runner) paneVerdict(sess store.Session, pane string, agentAlive bool, p
 				return "", err
 			}
 		} else if report, ok := p.hooks.Read(sess.ID); ok && report.State != hooks.Submitted {
-			currentConversation := sess.AgentSessionID
+			// A revive resumes the same conversation under a new launch, and
+			// the outgoing launch's reporter can still write after it, so a
+			// report speaks only for the conversation and the launch the row
+			// is on now.
+			currentConversation, currentLaunch := sess.AgentSessionID, store.LaunchStamp(sess.AgentLaunchedAt)
 			deleted := false
-			if report.ConversationID != "" && report.ConversationID != currentConversation {
+			if (report.ConversationID != "" && report.ConversationID != currentConversation) || (report.Launch != nil && *report.Launch != currentLaunch) {
 				current, err := p.store.Get(sess.ID)
 				switch {
 				case errors.Is(err, sql.ErrNoRows):
@@ -88,12 +92,12 @@ func (p *Runner) paneVerdict(sess store.Session, pane string, agentAlive bool, p
 				case err != nil:
 					return "", err
 				default:
-					currentConversation = current.AgentSessionID
+					currentConversation, currentLaunch = current.AgentSessionID, store.LaunchStamp(current.AgentLaunchedAt)
 				}
 			}
-			if !deleted && (report.ConversationID == "" || report.ConversationID == currentConversation) {
+			if !deleted && (report.ConversationID == "" || report.ConversationID == currentConversation) && (report.Launch == nil || *report.Launch == currentLaunch) {
 				if report.ConversationID != "" {
-					p.statusConversations[sess.ID] = report.ConversationID
+					p.statusReports[sess.ID] = reportOrigin{conversation: report.ConversationID, launch: report.Launch}
 				}
 				// A submit can be turned away by a hook, which leaves nothing
 				// after it, so the pane decides until a turn event lands.

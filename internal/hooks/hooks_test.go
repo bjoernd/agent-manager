@@ -303,6 +303,32 @@ func TestReadWhitelist(t *testing.T) {
 	}
 }
 
+// A hook report names the launch that wrote it, so a reader can tell a
+// replaced launch's line from the row's own.
+func TestReadNamesTheLaunchOfAReport(t *testing.T) {
+	manager := NewManager(t.TempDir())
+	if err := os.MkdirAll(filepath.Dir(manager.StatusFile("x")), 0o755); err != nil {
+		t.Fatalf("mkdir: %v", err)
+	}
+	writeStatus := func(content string) {
+		t.Helper()
+		if err := os.WriteFile(manager.StatusFile("x"), []byte(content), 0o644); err != nil {
+			t.Fatalf("write status: %v", err)
+		}
+	}
+	writeStatus("finished conv-a 42\n")
+	got, ok := manager.Read("x")
+	if !ok || got.State != status.Finished || got.ConversationID != "conv-a" || got.Launch == nil || *got.Launch != 42 {
+		t.Fatalf("Read = %+v, %v; want finished conv-a from launch 42", got, ok)
+	}
+	for _, unstamped := range []string{"finished conv-a", "idle"} {
+		writeStatus(unstamped)
+		if got, ok := manager.Read("x"); !ok || got.Launch != nil {
+			t.Fatalf("Read(%q) = %+v, %v; want no launch named", unstamped, got, ok)
+		}
+	}
+}
+
 // A send tells a new report from the one it read before by when the hooks
 // wrote it, so the time read back is the write's own.
 func TestReadReportsWhenTheHookWrote(t *testing.T) {

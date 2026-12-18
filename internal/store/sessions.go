@@ -361,8 +361,8 @@ func (s *Store) SwapStatus(id, newStatus string) (previous string, err error) {
 // whether this write is what moved the stored status: managers sharing a
 // server derive the same transition, and only one of them may announce it.
 // A nonempty conversationID also guards the write against a switch that
-// happened after the report was read.
-func (s *Store) UpdateStatusOnSocket(id, newStatus, socket, conversationID string) (written, changed bool, previous string, err error) {
+// happened after the report was read, and a launch against a relaunch.
+func (s *Store) UpdateStatusOnSocket(id, newStatus, socket, conversationID string, launch *int64) (written, changed bool, previous string, err error) {
 	tx, err := s.db.Begin()
 	if err != nil {
 		return false, false, "", err
@@ -380,6 +380,10 @@ func (s *Store) UpdateStatusOnSocket(id, newStatus, socket, conversationID strin
 	if conversationID != "" {
 		query += ` AND agent_session_id = ?`
 		args = append(args, conversationID)
+	}
+	if launch != nil {
+		query += ` AND agent_launched_at = ?`
+		args = append(args, *launch)
 	}
 	result, err := tx.Exec(query, args...)
 	if err != nil {

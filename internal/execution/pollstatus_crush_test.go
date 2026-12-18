@@ -1,6 +1,7 @@
 package execution
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
 	"testing"
@@ -79,7 +80,7 @@ func TestCrushDeathObservationClearsAnEarlierConversationGuard(t *testing.T) {
 	sess := m.sessionRows()[0]
 	testPollMessage(m.poller.Step())
 	testenv.Must(t, m.store.SetAgentSessionID(sess.ID, "conv-c"))
-	m.poller.statusConversations[sess.ID] = "conv-b"
+	m.poller.statusReports[sess.ID] = reportOrigin{conversation: "conv-b"}
 	testenv.Must(t, m.tmux.Kill(sess.ID))
 	testPollMessage(m.poller.Step())
 	got, err := m.store.Get(sess.ID)
@@ -87,8 +88,8 @@ func TestCrushDeathObservationClearsAnEarlierConversationGuard(t *testing.T) {
 	if got.Status != status.Dead {
 		t.Fatalf("status = %q, want dead after the earlier conversation guard expires", got.Status)
 	}
-	if guard := m.poller.statusConversations[sess.ID]; guard != "" {
-		t.Fatalf("guard = %q, want it cleared", guard)
+	if guard := m.poller.statusReports[sess.ID]; guard != (reportOrigin{}) {
+		t.Fatalf("guard = %+v, want it cleared", guard)
 	}
 }
 
@@ -139,8 +140,43 @@ func TestCrushWorkingReportUsesTheCurrentConversation(t *testing.T) {
 	if got := deriveStatus(t, m, snapshot, string(data), true); got != status.Working {
 		t.Fatalf("current conversation's working report = %q want working", got)
 	}
-	if accepted := m.poller.statusConversations[snapshot.ID]; accepted != "conv-b" {
-		t.Fatalf("accepted conversation = %q, want conv-b", accepted)
+	if accepted := m.poller.statusReports[snapshot.ID]; accepted.conversation != "conv-b" {
+		t.Fatalf("accepted conversation = %q, want conv-b", accepted.conversation)
+	}
+}
+
+// A revived launch resumes the same conversation, so the conversation alone
+// cannot tell the row's reports from the outgoing launch's. A line names
+// its launch, and only the row's own is read.
+func TestCrushReportFromAReplacedLaunchLeavesTheStatusToThePane(t *testing.T) {
+	m := buildModel(t)
+	defaultEngine(t, m)
+	working, err := os.ReadFile("../status/testdata/crush/1.1.0/working.txt")
+	if err != nil {
+		t.Fatal(err)
+	}
+	finished, err := os.ReadFile("../status/testdata/crush/1.1.0/finished.txt")
+	if err != nil {
+		t.Fatal(err)
+	}
+	launchedAt := time.Now()
+	replaced, current := store.LaunchStamp(launchedAt.Add(-time.Minute)), store.LaunchStamp(launchedAt)
+	sess := store.Session{ID: "crush-replaced", Tool: "crush", Status: status.Working, AgentSessionID: "conv-a", AgentLaunchedAt: launchedAt}
+	m.poller.statusSources["crush"] = "claude-hooks"
+
+	writeHookStatus(t, m, sess.ID, fmt.Sprintf("idle conv-a %d", replaced))
+	if got := deriveStatus(t, m, sess, string(working), true); got != status.Working {
+		t.Fatalf("a replaced launch's idle = %q want working", got)
+	}
+	if accepted, ok := m.poller.statusReports[sess.ID]; ok {
+		t.Fatalf("a replaced launch's report was accepted as %+v", accepted)
+	}
+	writeHookStatus(t, m, sess.ID, fmt.Sprintf("finished conv-a %d", current))
+	if got := deriveStatus(t, m, sess, string(finished), true); got != status.Finished {
+		t.Fatalf("the row's own completion = %q want finished", got)
+	}
+	if accepted := m.poller.statusReports[sess.ID]; accepted.conversation != "conv-a" || accepted.launch == nil || *accepted.launch != current {
+		t.Fatalf("accepted report = %+v, want conv-a from launch %d", accepted, current)
 	}
 }
 
