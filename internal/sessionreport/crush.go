@@ -7,7 +7,6 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
-	"regexp"
 	"runtime"
 	"strings"
 	"time"
@@ -57,28 +56,20 @@ func ensureCrushReporting(ctx context.Context, target Target, env map[string]str
 		perm = info.Mode().Perm()
 	}
 	command := HookCommand(target.Exe, "crush", "session_id") + " " + spawnedFlag
-	updated, err := crushrcWithReporting(data, target.Exe, command)
+	updated, err := crushrcWithReporting(data, command)
 	if err != nil {
 		return fmt.Errorf("crush configuration %s: %w", path, err)
 	}
 	return atomicfile.WriteIfChanged(path, updated, perm)
 }
 
-var crushManualMCP = regexp.MustCompile(`(?m)^\s*mcp\s+add\s+agent-manager(?:\s|$)`)
-
-func crushrcWithReporting(data []byte, exe, command string) ([]byte, error) {
+func crushrcWithReporting(data []byte, command string) ([]byte, error) {
 	text := string(data)
 	begin, end := strings.Count(text, crushReportBegin), strings.Count(text, crushReportEnd)
 	if begin != end || begin > 1 {
 		return nil, errors.New("unpaired agent-manager conversation reporting markers")
 	}
-	var block string
-	if !crushManualMCP.MatchString(text) {
-		block = "# Begin agent-manager MCP registration\n" +
-			"mcp add agent-manager --type stdio --command " + crushQuote(exe) + " --args mcp --env AGENT_MANAGER_SESSION_ID \"${AGENT_MANAGER_SESSION_ID}\"\n" +
-			"# End agent-manager MCP registration\n"
-	}
-	block += crushReportBegin + "\n" +
+	block := crushReportBegin + "\n" +
 		"hook add SessionStart --name agent-manager --command " + crushQuote(command+" --state idle --state-event start") + "\n" +
 		"hook add SessionEnd --name agent-manager --command " + crushQuote("rm -f \"$AGENT_MANAGER_STATUS_FILE\"") + "\n" +
 		"hook add TurnStart --name agent-manager --command " + crushQuote(command+" --state working --state-event start") + "\n" +

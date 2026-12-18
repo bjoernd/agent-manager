@@ -743,3 +743,31 @@ func TestAssembleResumeQueuesTheNotesASlashCommandCannotCarry(t *testing.T) {
 		t.Fatalf("a slash-command resume = %q, want %q", slash.PendingInputs, want)
 	}
 }
+
+// A launch with Crush's MCP turned off still reports its conversation and
+// writes no MCP declaration, so the tool runs without the server.
+func TestCrushLaunchWithoutMCPRegistersNoServer(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("fake crush executable is a shell script")
+	}
+	fakeCrush(t)
+	cfg, err := config.Default()
+	testenv.Must(t, err)
+	tool := cfg.Tools["crush"]
+	tool.MCP = "none"
+	manager := hooks.NewManager(t.TempDir())
+	_, env, _, err := Environment(manager, "crush", tool, tool.Command, "abcd1234", t.TempDir(), time.Time{}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	data, err := os.ReadFile(filepath.Join(os.Getenv("CRUSH_GLOBAL_CONFIG"), "crushrc"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if text := string(data); !strings.Contains(text, "hook add SessionStart --name agent-manager") || strings.Contains(text, "mcp add agent-manager") {
+		t.Fatalf("crushrc = %q", text)
+	}
+	if env["CRUSH_CLIENT_SERVER"] != "" {
+		t.Fatalf("a launch without MCP set CRUSH_CLIENT_SERVER=%q", env["CRUSH_CLIENT_SERVER"])
+	}
+}

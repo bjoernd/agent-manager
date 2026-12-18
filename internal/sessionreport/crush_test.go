@@ -251,3 +251,21 @@ func TestApplyCrushRefusesBrokenReportingMarkers(t *testing.T) {
 		t.Fatalf("broken configuration changed: %q", data)
 	}
 }
+
+// Registering the MCP server is the launch's decision. A launch that
+// registers writes the declaration itself, so reporting writes its hooks
+// and nothing else: a launch with MCP off leaves the tool without it.
+func TestApplyCrushLeavesMCPRegistrationToTheLaunch(t *testing.T) {
+	config := t.TempDir()
+	target := Target{Exe: "/opt/bin/agent-manager", Cwd: t.TempDir()}
+	if _, err := Apply("crush", target, "crush", map[string]string{"CRUSH_GLOBAL_CONFIG": config}); err != nil {
+		t.Fatal(err)
+	}
+	data, err := os.ReadFile(filepath.Join(config, "crushrc"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if text := string(data); !strings.Contains(text, "hook add SessionStart --name agent-manager") || strings.Contains(text, "mcp add") {
+		t.Fatalf("reporting wrote %q", text)
+	}
+}
