@@ -13,7 +13,7 @@ import (
 var crushMCPBlock = crushrc.Block{Name: "agent-manager MCP registration"}
 
 var crushManualRegistration = regexp.MustCompile(`(?m)^\s*mcp\s+add\s+(?:agent-manager|'agent-manager'|"agent-manager")(?:\s|$)`)
-var crushSessionForwarding = regexp.MustCompile(`--env\s+AGENT_MANAGER_SESSION_ID\s+(?:"\$\{AGENT_MANAGER_SESSION_ID\}"|\$\{AGENT_MANAGER_SESSION_ID\}|"\$AGENT_MANAGER_SESSION_ID"|\$AGENT_MANAGER_SESSION_ID)(?:\s|;|$)`)
+var crushSessionValue = regexp.MustCompile(`^(?:"\$\{AGENT_MANAGER_SESSION_ID\}"|\$\{AGENT_MANAGER_SESSION_ID\}|"\$AGENT_MANAGER_SESSION_ID"|\$AGENT_MANAGER_SESSION_ID)$`)
 
 // Crush reads MCP declarations from Bash configuration. The managed block
 // expands the session id at launch rather than persisting the first row's id.
@@ -35,7 +35,7 @@ func validateCrushManualEntries(data []byte) error {
 	start, _, err := crushMCPBlock.Range(string(data))
 	managed := err == nil && start >= 0
 	for _, entry := range entries {
-		if !crushSessionForwarding.MatchString(crushWithoutComment(entry)) {
+		if !crushForwardsSession(entry) {
 			return errors.New("the agent-manager MCP entry must forward AGENT_MANAGER_SESSION_ID; replace it with the managed block")
 		}
 		if managed {
@@ -75,6 +75,55 @@ func crushWithoutComment(line string) string {
 	return line
 }
 
+// crushForwardsSession says whether an entry hands the server its session id
+// as an argument of its own. Words inside a quoted value, such as an --args
+// string, reach the server as data.
+func crushForwardsSession(entry string) bool {
+	words := crushWords(crushWithoutComment(entry))
+	for i := 0; i+2 < len(words); i++ {
+		if words[i] == "--env" && words[i+1] == hooks.EnvSessionID && crushSessionValue.MatchString(words[i+2]) {
+			return true
+		}
+	}
+	return false
+}
+
+// crushWords splits a line into the words Bash hands a command. Whitespace
+// and a semicolon outside quotes end a word, and each word keeps the quotes
+// it was written with.
+func crushWords(line string) []string {
+	var words []string
+	var word strings.Builder
+	var quote byte
+	flush := func() {
+		if word.Len() > 0 {
+			words = append(words, word.String())
+			word.Reset()
+		}
+	}
+	for i := 0; i < len(line); i++ {
+		switch c := line[i]; {
+		case c == '\\' && i+1 < len(line):
+			word.WriteString(line[i : i+2])
+			i++
+		case quote != 0:
+			word.WriteByte(c)
+			if c == quote {
+				quote = 0
+			}
+		case c == '\'' || c == '"':
+			quote = c
+			word.WriteByte(c)
+		case c == ' ' || c == '\t' || c == ';':
+			flush()
+		default:
+			word.WriteByte(c)
+		}
+	}
+	flush()
+	return words
+}
+
 func crushManualEntries(data []byte) []string {
 	var entries []string
 	managed := false
@@ -100,7 +149,7 @@ func crushLogicalLines(data []byte) []string {
 	for _, line := range strings.Split(string(data), "\n") {
 		trimmed := strings.TrimSpace(line)
 		if continuing {
-			lines[len(lines)-1] += " " + trimmed
+			lines[len(lines)-1] = strings.TrimSuffix(lines[len(lines)-1], "\\") + " " + trimmed
 		} else {
 			lines = append(lines, trimmed)
 		}

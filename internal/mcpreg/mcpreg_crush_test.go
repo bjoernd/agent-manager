@@ -545,3 +545,27 @@ func TestApplyCrushSeesAQuotedServerName(t *testing.T) {
 		})
 	}
 }
+
+// A forwarded session id is two words of the command. Words inside a quoted
+// value, such as an --args string, reach the server as data.
+func TestApplyCrushRejectsForwardingInsideAQuotedValue(t *testing.T) {
+	for _, entry := range []string{
+		`mcp add agent-manager --type stdio --command /opt/agent-manager --args 'mcp --env AGENT_MANAGER_SESSION_ID "${AGENT_MANAGER_SESSION_ID}" '` + "\n",
+		`mcp add agent-manager --type stdio --command "/opt/agent-manager --env AGENT_MANAGER_SESSION_ID ${AGENT_MANAGER_SESSION_ID}" --args mcp` + "\n",
+	} {
+		config := t.TempDir()
+		path := filepath.Join(config, "crushrc")
+		testenv.Must(t, os.WriteFile(path, []byte(entry), 0o600))
+		_, err := Apply("crush", "/opt/agent-manager", t.TempDir(), "crush", map[string]string{"CRUSH_GLOBAL_CONFIG": config}, t.TempDir())
+		if err == nil || !strings.Contains(err.Error(), "AGENT_MANAGER_SESSION_ID") {
+			t.Fatalf("%q: err = %v, want the entry refused", entry, err)
+		}
+		data, err := os.ReadFile(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if string(data) != entry {
+			t.Fatalf("configuration changed: %q", data)
+		}
+	}
+}
