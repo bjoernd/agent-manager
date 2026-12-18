@@ -65,9 +65,9 @@ func ensureCrushReporting(ctx context.Context, target Target, env map[string]str
 
 func crushrcWithReporting(data []byte, command string) ([]byte, error) {
 	text := string(data)
-	begin, end := strings.Count(text, crushReportBegin), strings.Count(text, crushReportEnd)
-	if begin != end || begin > 1 {
-		return nil, errors.New("unpaired agent-manager conversation reporting markers")
+	start, stop, err := crushReportingRange(text)
+	if err != nil {
+		return nil, err
 	}
 	block := crushReportBegin + "\n" +
 		"hook add SessionStart --name agent-manager --command " + crushQuote(command+" --state idle --state-event start") + "\n" +
@@ -77,18 +77,45 @@ func crushrcWithReporting(data []byte, command string) ([]byte, error) {
 		"hook add StopFailure --name agent-manager --command " + crushQuote(command+" --state errored --state-event end") + "\n" +
 		"hook add Interrupt --name agent-manager --command " + crushQuote(command+" --state idle --state-event end") + "\n" +
 		crushReportEnd
-	if begin == 1 {
-		start := strings.Index(text, crushReportBegin)
-		stop := strings.Index(text, crushReportEnd)
-		if start > stop {
-			return nil, errors.New("reversed agent-manager conversation reporting markers")
-		}
-		return []byte(text[:start] + block + text[stop+len(crushReportEnd):]), nil
+	if start >= 0 {
+		return []byte(text[:start] + block + text[stop:]), nil
 	}
 	if text != "" && !strings.HasSuffix(text, "\n") {
 		text += "\n"
 	}
 	return []byte(text + block + "\n"), nil
+}
+
+// crushReportingRange is where the managed block lies in text, from the start
+// of its begin marker line to the end of its end marker line, or -1 when
+// text has none. A marker is a line of its own: its wording quoted in a
+// comment is the user's text, not an edge of the block.
+func crushReportingRange(text string) (start, stop int, err error) {
+	unpaired := errors.New("unpaired agent-manager conversation reporting markers")
+	start, stop = -1, -1
+	offset := 0
+	for _, line := range strings.SplitAfter(text, "\n") {
+		switch strings.TrimSpace(line) {
+		case crushReportBegin:
+			if start >= 0 {
+				return 0, 0, unpaired
+			}
+			start = offset
+		case crushReportEnd:
+			if stop >= 0 {
+				return 0, 0, unpaired
+			}
+			stop = offset + len(strings.TrimSuffix(line, "\n"))
+		}
+		offset += len(line)
+	}
+	if (start < 0) != (stop < 0) {
+		return 0, 0, unpaired
+	}
+	if start > stop {
+		return 0, 0, errors.New("reversed agent-manager conversation reporting markers")
+	}
+	return start, stop, nil
 }
 
 // crushrc is Bash on every platform where conversation reporting runs.
