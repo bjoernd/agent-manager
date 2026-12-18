@@ -513,3 +513,35 @@ func TestCrushMCPBlockQuotesTheExecutableForBash(t *testing.T) {
 		t.Fatalf("crushrc = %q", data)
 	}
 }
+
+func TestApplyCrushSeesAQuotedServerName(t *testing.T) {
+	forwarding := ` --type stdio --command /opt/agent-manager --args mcp --env AGENT_MANAGER_SESSION_ID "${AGENT_MANAGER_SESSION_ID}"`
+	for _, tc := range []struct {
+		name, entries, refuse string
+	}{
+		{name: "without forwarding", entries: "mcp add 'agent-manager' --type stdio --command /opt/agent-manager --args mcp\n", refuse: "AGENT_MANAGER_SESSION_ID"},
+		{name: "with forwarding", entries: `mcp add "agent-manager"` + forwarding + "\n"},
+		{name: "twice", entries: `mcp add "agent-manager"` + forwarding + "\n" + `mcp add 'agent-manager'` + forwarding + "\n", refuse: "multiple"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			config := t.TempDir()
+			path := filepath.Join(config, "crushrc")
+			testenv.Must(t, os.WriteFile(path, []byte(tc.entries), 0o600))
+			_, err := Apply("crush", "/opt/agent-manager", t.TempDir(), "crush", map[string]string{"CRUSH_GLOBAL_CONFIG": config}, t.TempDir())
+			if tc.refuse == "" {
+				if err != nil {
+					t.Fatal(err)
+				}
+			} else if err == nil || !strings.Contains(err.Error(), tc.refuse) {
+				t.Fatalf("err = %v, want %q", err, tc.refuse)
+			}
+			data, err := os.ReadFile(path)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if string(data) != tc.entries {
+				t.Fatalf("configuration changed: %q", data)
+			}
+		})
+	}
+}

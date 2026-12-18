@@ -12,7 +12,7 @@ import (
 
 var crushMCPBlock = crushrc.Block{Name: "agent-manager MCP registration"}
 
-var crushManualRegistration = regexp.MustCompile(`(?m)^\s*mcp\s+add\s+agent-manager(?:\s|$)`)
+var crushManualRegistration = regexp.MustCompile(`(?m)^\s*mcp\s+add\s+(?:agent-manager|'agent-manager'|"agent-manager")(?:\s|$)`)
 var crushSessionForwarding = regexp.MustCompile(`--env\s+AGENT_MANAGER_SESSION_ID\s+(?:"\$\{AGENT_MANAGER_SESSION_ID\}"|\$\{AGENT_MANAGER_SESSION_ID\}|"\$AGENT_MANAGER_SESSION_ID"|\$AGENT_MANAGER_SESSION_ID)(?:\s|;|$)`)
 
 // Crush reads MCP declarations from Bash configuration. The managed block
