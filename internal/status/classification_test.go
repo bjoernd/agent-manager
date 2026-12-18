@@ -523,3 +523,37 @@ func TestClaudeInterruptedReadsTheNewestTurn(t *testing.T) {
 		}
 	}
 }
+
+// A dialog box drawn over the transcript waits on the user wherever the box
+// sits relative to the newest turn's end. Its rows are read from the box's
+// left wall, and a box no rule reads leaves the turn's own rows to decide.
+func TestDialogBoxIsReadWhereverItSits(t *testing.T) {
+	engine, err := NewEngine(config.Config{Tools: map[string]config.Tool{"boxed": {
+		Command:        "boxed",
+		DefaultStatus:  "idle",
+		ActivityCutoff: `(?m)^> `,
+		TurnEnd:        `^\s*◇ .+ in \d+s • `,
+		DialogBox:      `╰─{8,}╯`,
+		Rules: []config.Rule{
+			{State: "working", Pattern: `(?m)^[ \t]*Running(?: \d+[smh])+\.\.\.`},
+			{State: "waiting", Pattern: `(?m)^│ enter confirm • esc cancel ?│`},
+		},
+	}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	footer := "\n> Ready\n :::\n :::\n"
+	dialog := "  reply text showing through│ Rename this session?       │ panel at the right\n" +
+		"                        │ enter confirm • esc cancel │\n" +
+		"                        ╰────────────────────────────╯\n"
+	for name, tc := range map[string]struct{ pane, want string }{
+		"box above the turn's end":  {"  old reply\n" + dialog + "  ◇ Model in 9s • 10:00 ──────────\n" + footer, Waiting},
+		"box across the turn's end": {"  ◇ Model in 9s • 10:00 ─────╮\n" + dialog + footer, Waiting},
+		"a box no rule reads":       {"  ◇ Model in 9s • 10:00 ──────────\n   │ tally │\n   ╰──────────╯\n   Running 3s...\n" + footer, Working},
+		"a box printed in a reply":  {"   │ tally │\n   ╰──────────╯\n  ◇ Model in 9s • 10:00 ──────────\n" + footer, Finished},
+	} {
+		if got, _ := engine.Match("boxed", tc.pane); got != tc.want {
+			t.Errorf("%s: Match = %q want %q", name, got, tc.want)
+		}
+	}
+}

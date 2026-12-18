@@ -146,6 +146,10 @@ type Tool struct {
 	// so the question sits under the input marker rather than above it. Its
 	// first group is what a quote of the session's last reply shows.
 	DialogQuestion string `toml:"dialog_question"`
+	// DialogBox matches the bottom border of a dialog box the tool draws
+	// over its transcript. While one is on screen the rules read the box's
+	// rows first, wherever the box sits relative to the newest turn's end.
+	DialogBox string `toml:"dialog_box"`
 	// BusyFooter is a line the tool draws under its activity cutoff only
 	// while a turn runs, so it reads as working on its own. A working rule
 	// that matches without it belongs to a turn that died before printing
