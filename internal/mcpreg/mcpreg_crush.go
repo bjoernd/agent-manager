@@ -45,12 +45,16 @@ func validateCrushManualEntries(data []byte) error {
 	return nil
 }
 
+// crushWithoutComment cuts an unquoted comment off a line. It reads quotes
+// the way crushWords does, so the two never part a line differently.
 func crushWithoutComment(line string) string {
 	var quote byte
 	for i := 0; i < len(line); i++ {
 		switch line[i] {
 		case '\\':
-			i++
+			if quote != '\'' {
+				i++
+			}
 		case '\'', '"':
 			switch quote {
 			case 0:
@@ -77,20 +81,23 @@ func crushWithoutComment(line string) string {
 
 // crushForwardsSession says whether an entry hands the server its session id
 // as an argument of its own. Words inside a quoted value, such as an --args
-// string, reach the server as data.
+// string, reach the server as data. The flag and the name are literals, so
+// their quotes come off; the value is read as written, since quotes decide
+// whether its reference expands.
 func crushForwardsSession(entry string) bool {
 	words := crushWords(crushWithoutComment(entry))
 	for i := 0; i+2 < len(words); i++ {
-		if words[i] == "--env" && words[i+1] == hooks.EnvSessionID && crushSessionValue.MatchString(words[i+2]) {
+		if crushLiteral(words[i]) == "--env" && crushLiteral(words[i+1]) == hooks.EnvSessionID && crushSessionValue.MatchString(words[i+2]) {
 			return true
 		}
 	}
 	return false
 }
 
-// crushWords splits a line into the words Bash hands a command. Whitespace
-// and a semicolon outside quotes end a word, and each word keeps the quotes
-// it was written with.
+// crushWords splits a line into the words Bash hands its command, up to the
+// first command separator. Whitespace outside quotes ends a word, and each
+// word keeps the quotes it was written with. Inside single quotes every
+// byte is itself, a backslash included.
 func crushWords(line string) []string {
 	var words []string
 	var word strings.Builder
@@ -102,26 +109,72 @@ func crushWords(line string) []string {
 		}
 	}
 	for i := 0; i < len(line); i++ {
-		switch c := line[i]; {
+		c := line[i]
+		switch {
+		case quote == '\'':
+			word.WriteByte(c)
+			if c == '\'' {
+				quote = 0
+			}
 		case c == '\\' && i+1 < len(line):
 			word.WriteString(line[i : i+2])
 			i++
 		case quote != 0:
 			word.WriteByte(c)
-			if c == quote {
+			if c == '"' {
 				quote = 0
 			}
 		case c == '\'' || c == '"':
 			quote = c
 			word.WriteByte(c)
-		case c == ' ' || c == '\t' || c == ';':
+		case c == ' ' || c == '\t' || c == '\r' || c == '\n':
 			flush()
+		case c == ';' || c == '|' || c == '&':
+			flush()
+			return words
 		default:
 			word.WriteByte(c)
 		}
 	}
 	flush()
 	return words
+}
+
+// crushLiteral is the argument a word becomes once Bash takes off its quotes
+// and escapes. It expands nothing, so it answers for a word only when the
+// result holds no reference.
+func crushLiteral(word string) string {
+	var literal strings.Builder
+	var quote byte
+	for i := 0; i < len(word); i++ {
+		c := word[i]
+		switch {
+		case quote == '\'':
+			if c != '\'' {
+				literal.WriteByte(c)
+			} else {
+				quote = 0
+			}
+		case quote != 0:
+			switch {
+			case c == '"':
+				quote = 0
+			case c == '\\' && i+1 < len(word) && strings.IndexByte("$`\"\\", word[i+1]) >= 0:
+				i++
+				literal.WriteByte(word[i])
+			default:
+				literal.WriteByte(c)
+			}
+		case c == '\'' || c == '"':
+			quote = c
+		case c == '\\' && i+1 < len(word):
+			i++
+			literal.WriteByte(word[i])
+		default:
+			literal.WriteByte(c)
+		}
+	}
+	return literal.String()
 }
 
 func crushManualEntries(data []byte) []string {
@@ -143,13 +196,16 @@ func crushManualEntries(data []byte) []string {
 	return entries
 }
 
+// crushLogicalLines joins the lines Bash continues with a backslash. Bash
+// removes that backslash and its newline outright, inside a word too, and
+// the next line's leading whitespace still separates words.
 func crushLogicalLines(data []byte) []string {
 	var lines []string
 	continuing := false
 	for _, line := range strings.Split(string(data), "\n") {
 		trimmed := strings.TrimSpace(line)
 		if continuing {
-			lines[len(lines)-1] = strings.TrimSuffix(lines[len(lines)-1], "\\") + " " + trimmed
+			lines[len(lines)-1] = strings.TrimSuffix(lines[len(lines)-1], "\\") + strings.TrimRight(line, " \t\r")
 		} else {
 			lines = append(lines, trimmed)
 		}

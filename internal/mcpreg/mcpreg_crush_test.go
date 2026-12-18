@@ -546,26 +546,65 @@ func TestApplyCrushSeesAQuotedServerName(t *testing.T) {
 	}
 }
 
-// A forwarded session id is two words of the command. Words inside a quoted
-// value, such as an --args string, reach the server as data.
-func TestApplyCrushRejectsForwardingInsideAQuotedValue(t *testing.T) {
-	for _, entry := range []string{
-		`mcp add agent-manager --type stdio --command /opt/agent-manager --args 'mcp --env AGENT_MANAGER_SESSION_ID "${AGENT_MANAGER_SESSION_ID}" '` + "\n",
-		`mcp add agent-manager --type stdio --command "/opt/agent-manager --env AGENT_MANAGER_SESSION_ID ${AGENT_MANAGER_SESSION_ID}" --args mcp` + "\n",
+// applyCrushEntry writes entry as a directory's crushrc, applies the Crush
+// registration, and answers the refusal it met, empty for none. The file
+// must come through unchanged either way.
+func applyCrushEntry(t *testing.T, entry string) string {
+	t.Helper()
+	config := t.TempDir()
+	path := filepath.Join(config, "crushrc")
+	testenv.Must(t, os.WriteFile(path, []byte(entry), 0o600))
+	refused := ""
+	if _, err := Apply("crush", "/opt/agent-manager", t.TempDir(), "crush", map[string]string{"CRUSH_GLOBAL_CONFIG": config}, t.TempDir()); err != nil {
+		refused = err.Error()
+	}
+	data, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(data) != entry {
+		t.Fatalf("configuration changed: %q", data)
+	}
+	return refused
+}
+
+// The forwarding check reads a registration the way Bash does. The managed
+// entry is its control.
+func TestApplyCrushReadsAManualRegistrationAsBashDoes(t *testing.T) {
+	prefix := `mcp add agent-manager --type stdio --command /opt/agent-manager --args mcp `
+	forwards := ` --env AGENT_MANAGER_SESSION_ID "${AGENT_MANAGER_SESSION_ID}"`
+	for _, tc := range []struct {
+		name, entry string
+		refused     bool
+	}{
+		{name: "managed entry", entry: prefix + forwards + "\n"},
+		// Quotes around a literal flag or name are the same argument.
+		{name: "single-quoted name", entry: prefix + `--env 'AGENT_MANAGER_SESSION_ID' "${AGENT_MANAGER_SESSION_ID}"` + "\n"},
+		{name: "double-quoted flag and name", entry: prefix + `"--env" "AGENT_MANAGER_SESSION_ID" "${AGENT_MANAGER_SESSION_ID}"` + "\n"},
+		// The value keeps its quotes: single quotes make the reference literal.
+		{name: "single-quoted value", entry: prefix + `--env AGENT_MANAGER_SESSION_ID '${AGENT_MANAGER_SESSION_ID}'` + "\n", refused: true},
+		// Inside single quotes a backslash is a character, so the quote closes.
+		{name: "backslash in a single-quoted command", entry: `mcp add agent-manager --type stdio --command '/opt/tools\' --args mcp` + forwards + "\n"},
+		{name: "comment after that command", entry: `mcp add agent-manager --type stdio --command '/opt/tools\' --args mcp #` + forwards + "\n", refused: true},
+		// Another command's words are not this registration's.
+		{name: "second command after a semicolon", entry: prefix + `; agent-manager` + forwards + "\n", refused: true},
+		{name: "second command after an and", entry: prefix + `&& agent-manager` + forwards + "\n", refused: true},
+		// A continuation inside a word is removed, as Bash does.
+		{name: "value split across lines", entry: prefix + `--env AGENT_MANAGER_SESSION_ID "${AGENT_MANA\` + "\n" + `GER_SESSION_ID}"` + "\n"},
+		{name: "flag glued by a continuation", entry: `mcp add agent-manager --type stdio --command /opt/agent-manager --args mcp\` + "\n" + `--env AGENT_MANAGER_SESSION_ID "${AGENT_MANAGER_SESSION_ID}"` + "\n", refused: true},
+		// Words inside a quoted value, such as an --args string, reach the
+		// server as data.
+		{name: "forwarding inside a quoted args value", entry: `mcp add agent-manager --type stdio --command /opt/agent-manager --args 'mcp --env AGENT_MANAGER_SESSION_ID "${AGENT_MANAGER_SESSION_ID}" '` + "\n", refused: true},
+		{name: "forwarding inside a quoted command value", entry: `mcp add agent-manager --type stdio --command "/opt/agent-manager --env AGENT_MANAGER_SESSION_ID ${AGENT_MANAGER_SESSION_ID}" --args mcp` + "\n", refused: true},
 	} {
-		config := t.TempDir()
-		path := filepath.Join(config, "crushrc")
-		testenv.Must(t, os.WriteFile(path, []byte(entry), 0o600))
-		_, err := Apply("crush", "/opt/agent-manager", t.TempDir(), "crush", map[string]string{"CRUSH_GLOBAL_CONFIG": config}, t.TempDir())
-		if err == nil || !strings.Contains(err.Error(), "AGENT_MANAGER_SESSION_ID") {
-			t.Fatalf("%q: err = %v, want the entry refused", entry, err)
-		}
-		data, err := os.ReadFile(path)
-		if err != nil {
-			t.Fatal(err)
-		}
-		if string(data) != entry {
-			t.Fatalf("configuration changed: %q", data)
-		}
+		t.Run(tc.name, func(t *testing.T) {
+			refused := applyCrushEntry(t, tc.entry)
+			if tc.refused && !strings.Contains(refused, "AGENT_MANAGER_SESSION_ID") {
+				t.Fatalf("err = %q, want the entry refused for its forwarding", refused)
+			}
+			if !tc.refused && refused != "" {
+				t.Fatalf("a registration Bash accepts was refused: %s", refused)
+			}
+		})
 	}
 }
