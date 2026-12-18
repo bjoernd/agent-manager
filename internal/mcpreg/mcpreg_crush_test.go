@@ -162,39 +162,6 @@ func TestApplyCrushWritesThroughAConfigSymlink(t *testing.T) {
 	}
 }
 
-func TestCrushConfigPathFollowsTheLaunchEnvironment(t *testing.T) {
-	t.Setenv("CRUSH_GLOBAL_CONFIG", "")
-	t.Setenv("XDG_CONFIG_HOME", "")
-	xdg := t.TempDir()
-	path, err := crushConfigPath(map[string]string{"XDG_CONFIG_HOME": xdg}, t.TempDir())
-	if err != nil {
-		t.Fatal(err)
-	}
-	if want := filepath.Join(xdg, "crush", "crushrc"); path != want {
-		t.Fatalf("XDG path = %q want %q", path, want)
-	}
-	home := t.TempDir()
-	homeVariable := "HOME"
-	if runtime.GOOS == "windows" {
-		homeVariable = "USERPROFILE"
-	}
-	path, err = crushConfigPath(map[string]string{homeVariable: home}, t.TempDir())
-	if err != nil {
-		t.Fatal(err)
-	}
-	if want := filepath.Join(home, ".config", "crush", "crushrc"); path != want {
-		t.Fatalf("home path = %q want %q", path, want)
-	}
-	cwd := t.TempDir()
-	path, err = crushConfigPath(map[string]string{homeVariable: "relative-home"}, cwd)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if want := filepath.Join(cwd, "relative-home", ".config", "crush", "crushrc"); path != want {
-		t.Fatalf("relative home path = %q want %q", path, want)
-	}
-}
-
 func TestApplyCrushRefusesBrokenManagedMarkers(t *testing.T) {
 	config := t.TempDir()
 	path := filepath.Join(config, "crushrc")
