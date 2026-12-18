@@ -721,11 +721,11 @@ turn_end = "^\\s*◇ .+ in [\\dhms. ]+ • "
 chrome_line = "^\\s*◇ .+ in [\\dhms. ]+ • .*$"
 user_echo = "^ │ (.+)$"
 # a dialog is a box drawn over the transcript, above or across the newest
-# turn's end line, so its bottom border is what finds it
-dialog_box = "(?m)╰─{8,}╯"
+# turn's end line; a border closes it above and below
+dialog_box = "(?m)[╭╰][^\n]*?─{8,}[╮╯]"
 rules = [
-  { state = "waiting", pattern = "(?m)^[^\\n]*│ Permission Required\\b[^\\n]*\\n(?:[^\\n]*\\n){1,3}?[^\\n]*│ Tool \\S+" },
-  { state = "waiting", pattern = "(?m)^\\s*(?::::\\s*)?│? ?enter (?:confirm|copy & open|open(?: in browser| browser)?|submit(?: code)?|accept|toggle|create|save(?: & continue)?|finish|next) • esc (?:exit|cancel)\\b" },
+  { state = "waiting", pattern = "(?m)^[^\\n]*│ Permission Required\\b[^\\n]*│[^\\n]*\\n(?:[^\\n]*\\n){1,3}?[^\\n]*│ Tool \\S+[^\\n]*│" },
+  { state = "waiting", pattern = "(?m)^(?::::[ \\t]*)?(?:│[ \\t]|[ \\t]*)enter (?:confirm|copy & open|open(?: in browser| browser)?|submit(?: code)?|accept|toggle|create|save(?: & continue)?|finish|next) • esc (?:exit|cancel)\\b" },
   { state = "waiting", pattern = "(?m)^\\s*▲ [A-Z]+\\s+enter switch • d set default • esc close\\b" },
   { state = "waiting", pattern = "(?m)^\\s*▼ [A-Z]+\\s+\\[ prev tab\\b" },
   { state = "waiting", pattern = "(?m)^ enter (?:finish|close)[ \\t]*$" },

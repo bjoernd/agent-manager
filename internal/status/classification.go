@@ -245,11 +245,13 @@ func (tr toolRules) hasWaitingFooter(cutoffTail string) bool {
 	return false
 }
 
-// openDialogBox is the rows of the dialog box that dialog_box closes, from
-// its bottom border up to the first row that draws no box wall over the
-// border's columns. Each row starts at that wall, so transcript text
+// openDialogBox is the rows of a dialog box whose borders dialog_box
+// matches: from the top border above its body down to the bottom border
+// lowest on screen, the body being the rows above it that draw a box wall
+// over its columns. Each body row starts at that wall, so transcript text
 // showing through to its left is cut off and a panel drawn to its right
-// stays.
+// stays. A border with no top border over its body, such as one a reply
+// printed above its controls, is no dialog.
 func (tr toolRules) openDialogBox(rows []string) string {
 	if tr.dialogBox == nil {
 		return ""
@@ -270,9 +272,13 @@ func (tr toolRules) openDialogBox(rows []string) string {
 	for top > 0 && wallAt(rows[top-1], from, until) >= 0 {
 		top--
 	}
+	if top == 0 || !tr.dialogBox.MatchString(rows[top-1]) {
+		return ""
+	}
+	top--
 	box := make([]string, 0, bottom-top+1)
-	for _, row := range rows[top:bottom] {
-		if at := wallAt(row, from, until); at >= 0 {
+	for i, row := range rows[top:bottom] {
+		if at := wallAt(row, from, until); i > 0 && at >= 0 {
 			row = row[at:]
 		}
 		box = append(box, row)

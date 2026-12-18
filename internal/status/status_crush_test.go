@@ -61,7 +61,10 @@ func TestCrushDialogControlsBehindComposerBorder(t *testing.T) {
 	pane := crushFrame(t, "model-picker")
 	pane = strings.Replace(pane, "   > Ready!", "   > │ DeepSeek V4.1 Flash 1017", 1)
 	beforeControls := pane
-	pane = strings.Replace(pane, "                                  │ enter confirm", " ::: │ enter confirm", 1)
+	// The dialog's last row lands on a composer continuation row: the
+	// marker shows through to the left of a wall that keeps its column.
+	controls := "                                  │ enter confirm"
+	pane = strings.Replace(pane, controls, " :::"+strings.Repeat(" ", 30)+"│ enter confirm", 1)
 	if pane == beforeControls {
 		t.Fatal("composer-border replacement did not change the fixture")
 	}
@@ -193,10 +196,43 @@ func TestCrushDialogBoxIsReadAboveTheNewestTurnEnd(t *testing.T) {
 	if got, _ := engine.Match("crush", renamed); got != Waiting {
 		t.Fatalf("rename dialog above the turn's end = %q want waiting", got)
 	}
-	// The same rows over a reply that printed a box of its own: no rule
-	// reads the box, so the turn's own rows decide.
-	reply := strings.Replace(crushFrame(t, "finished"), "CRUSH_FIXTURE_OK", "│ tally │\n   ╰──────╯", 1)
-	if got, _ := engine.Match("crush", reply); got != Finished {
-		t.Fatalf("a box printed in a reply = %q want finished", got)
+	// Rows a reply printed before the turn's end are no dialog: the box
+	// has no top border, and a box no rule reads decides nothing.
+	finished := crushFrame(t, "finished")
+	for _, printed := range []string{
+		"│ tally │\n   ╰──────╯",
+		"│ enter confirm • esc cancel │\n   ╰────────────────────────────╯",
+	} {
+		reply := strings.Replace(finished, "CRUSH_FIXTURE_OK", printed, 1)
+		if got, _ := engine.Match("crush", reply); got != Finished {
+			t.Fatalf("rows a reply printed (%q) = %q want finished", printed, got)
+		}
+		if got := engine.TypingHold("crush", reply); got != "" {
+			t.Fatalf("rows a reply printed (%q) typing hold = %q want none", printed, got)
+		}
+	}
+}
+
+// A prompt is echoed above the composer behind Crush's own bar. Wording
+// that reproduces a dialog's controls or its title stays a prompt.
+func TestCrushEchoedDialogWordingDoesNotWait(t *testing.T) {
+	engine := defaultEngine(t)
+	working := crushFrame(t, "working")
+	echo := " │ Write a detailed 1000 word explanation of database indexing."
+	for _, rows := range []string{
+		" │ enter confirm • esc cancel",
+		" │ enter copy & open • esc cancel",
+		" │ Explain │ Permission Required\n │ then │ Tool bash\n │ in a prompt",
+	} {
+		pane := strings.Replace(working, echo, rows, 1)
+		if pane == working {
+			t.Fatalf("replacing the echo with %q did not change the fixture", rows)
+		}
+		if got, _ := engine.Match("crush", pane); got != Working {
+			t.Fatalf("echo %q = %q want working", rows, got)
+		}
+		if got := engine.TypingHold("crush", pane); got != Working {
+			t.Fatalf("echo %q typing hold = %q want working", rows, got)
+		}
 	}
 }
