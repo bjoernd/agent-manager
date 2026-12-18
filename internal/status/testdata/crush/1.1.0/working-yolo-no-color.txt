@@ -1,0 +1,40 @@
+
+ │ Write a detailed 1000 word explanation of database indexing.                                             ╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱
+                                                                                                            ╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱
+   … (28 lines hidden) [click or space to expand]                                                            Charm™                v1.1.0
+                                                                                                            ▄▀▀▀▀ █▀▀▀▄ █   █ ▄▀▀▀▀ █   █
+                                                                                                            █     █▀▀▀▄ █   █ ▀▀▀▀█ █▀▀▀█
+   B-tree: Postgres, MySQL InnoDB, SQL Server all use B-tree variants (B+ trees: data in leaves, internal    ▀▀▀▀ ▀   ▀  ▀▀▀  ▀▀▀▀  ▀   ▀
+   nodes only hold keys as separators). Leaf nodes linked for range scans. Height typically 3-4 for         ╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱
+   millions to billions of rows. Fanout depends on key size: Postgres page 8KB, so ~ hundreds of keys per
+   page. InnoDB page 16KB.                                                                                  Detailed explanation of
+                                                                                                            database indexing
+   Clustered: InnoDB primary key is clustered; the table IS the primary key B-tree. Secondary indexes
+   store the primary key value as a row pointer. SQL Server: clustered index optional, one per table.       /tmp/amval/work/nc
+   Postgres: heap tables, indexes store TID (heap tuple pointer);  ︎CLUSTER ︎ command is one-time
+   reordering                                                                                               ◇ GLM-5.4 via Z.AI
+                                                                                                              Reasoning Max
+   c#dd@*8=EF=b£€) Thinking 9s                                                                                0% (1.5K) $0.00
+
+                                                                                                            Modified Files ──────────────
+
+                                                                                                            None
+
+                                                                                                            LSPs ────────────────────────
+
+                                                                                                            None
+
+                                                                                                            MCPs ────────────────────────
+
+                                                                                                            ● imap 40 tools
+
+                                                                                                            Skills ──────────────────────
+
+                                                                                                            ● crush-config
+                                                                                                            ● crush-hooks
+  !  Go crazy                                                                                               ● jq
+ :::
+ :::
+
+  ▼ YOLO   esc cancel • tab focus chat • shift+tab mode • / or ctrl+p commands • ctrl+l models …
+

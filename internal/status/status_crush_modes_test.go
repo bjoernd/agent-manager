@@ -18,6 +18,10 @@ func TestCrushPermissionModePanes(t *testing.T) {
 		{"api-key", Waiting},
 		{"oauth", Waiting},
 		{"oauth-success", Waiting},
+		// aws-sso and mcp-auth-next are typed from the dialogs' source rather
+		// than captured: an SSO sign-in and a queue of MCP servers waiting on
+		// OAuth were not run for the 1.1.0 captures. 1.1.0 leaves both
+		// dialogs' code as 1.0.0 had it.
 		{"aws-sso", Waiting},
 		{"mcp-auth-next", Waiting},
 		{"file-picker", Waiting},

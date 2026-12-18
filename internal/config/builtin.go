@@ -725,13 +725,17 @@ user_echo = "^ │ (.+)$"
 dialog_box = "(?m)╰─{8,}╯"
 rules = [
   { state = "waiting", pattern = "(?m)^[^\\n]*│ Permission Required\\b[^\\n]*\\n(?:[^\\n]*\\n){1,3}?[^\\n]*│ Tool \\S+" },
-  { state = "waiting", pattern = "(?m)^\\s*(?::::\\s*)?│? ?enter (?:confirm|open(?: in browser| browser)?|submit(?: code)?|accept|toggle|create|save(?: & continue)?|finish|next) • esc (?:exit|cancel)\\b" },
+  { state = "waiting", pattern = "(?m)^\\s*(?::::\\s*)?│? ?enter (?:confirm|copy & open|open(?: in browser| browser)?|submit(?: code)?|accept|toggle|create|save(?: & continue)?|finish|next) • esc (?:exit|cancel)\\b" },
   { state = "waiting", pattern = "(?m)^\\s*▲ [A-Z]+\\s+enter switch • d set default • esc close\\b" },
   { state = "waiting", pattern = "(?m)^\\s*▼ [A-Z]+\\s+\\[ prev tab\\b" },
   { state = "waiting", pattern = "(?m)^ enter (?:finish|close)[ \\t]*$" },
   { state = "waiting", pattern = "(?m)^ enter confirm • ↑/↓ choose[ \\t]*$" },
+  # the keyboard sits on the attachment chips: enter previews the chosen one
+  { state = "waiting", pattern = "(?m)^\\s*▼ [A-Z]+\\s+←/→ choose • enter preview • \\S+ remove • esc back to typing" },
   # A notification can cover the whole help line; the spinner stays above it.
-  { state = "working", pattern = "(?m)^[ \\t]*(?:▌ )?[^\\s│▌]{10,}\\s+[A-Z][a-z]+(?: \\d+[smh])+(?:\\s{2,}.*)?$" },
+  # While a tool runs and nothing streams, the turn's timer stands in for the
+  # scramble.
+  { state = "working", pattern = "(?m)^[ \\t]*(?:(?:▌ )?[^\\s│▌]{10,}\\s+[A-Z][a-z]+(?: \\d+[smh])+|Running(?: \\d+[smh])+\\.\\.\\.)(?:\\s{2,}.*)?$" },
 ]
 
 [tools.copilot]

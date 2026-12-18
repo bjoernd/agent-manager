@@ -24,7 +24,7 @@ func TestCrushInterruptReturnsIdle(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			m := buildModel(t)
 			defaultEngine(t, m)
-			data, err := os.ReadFile("../status/testdata/crush/1.0.0/" + tc.frame + ".txt")
+			data, err := os.ReadFile("../status/testdata/crush/1.1.0/" + tc.frame + ".txt")
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -45,7 +45,7 @@ func TestCrushInterruptReturnsIdle(t *testing.T) {
 func TestCrushStaleStatusIsIgnored(t *testing.T) {
 	m := buildModel(t)
 	defaultEngine(t, m)
-	data, err := os.ReadFile("../status/testdata/crush/1.0.0/idle.txt")
+	data, err := os.ReadFile("../status/testdata/crush/1.1.0/idle.txt")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -61,7 +61,7 @@ func TestCrushStaleStatusIsIgnored(t *testing.T) {
 	if got := deriveStatus(t, m, sess, string(data), true); got != status.Idle {
 		t.Fatalf("stale completion = %q want idle", got)
 	}
-	finished, err := os.ReadFile("../status/testdata/crush/1.0.0/finished.txt")
+	finished, err := os.ReadFile("../status/testdata/crush/1.1.0/finished.txt")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -95,7 +95,7 @@ func TestCrushDeathObservationClearsAnEarlierConversationGuard(t *testing.T) {
 func TestCrushHookReportForADeletedRowFallsBackToThePane(t *testing.T) {
 	m := buildModel(t)
 	defaultEngine(t, m)
-	data, err := os.ReadFile("../status/testdata/crush/1.0.0/idle.txt")
+	data, err := os.ReadFile("../status/testdata/crush/1.1.0/idle.txt")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -125,7 +125,7 @@ func TestCrushHookConversationLookupFailureIsReturned(t *testing.T) {
 func TestCrushWorkingReportUsesTheCurrentConversation(t *testing.T) {
 	m := buildModel(t)
 	defaultEngine(t, m)
-	data, err := os.ReadFile("../status/testdata/crush/1.0.0/finished.txt")
+	data, err := os.ReadFile("../status/testdata/crush/1.1.0/finished.txt")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -187,7 +187,7 @@ func TestCrushStatusTransitionEmitsTheAcceptedConversation(t *testing.T) {
 func TestCrushIdleReportYieldsToAnOpenDialog(t *testing.T) {
 	m := buildModel(t)
 	defaultEngine(t, m)
-	data, err := os.ReadFile("../status/testdata/crush/1.0.0/model-picker.txt")
+	data, err := os.ReadFile("../status/testdata/crush/1.1.0/model-picker.txt")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -202,7 +202,7 @@ func TestCrushIdleReportYieldsToAnOpenDialog(t *testing.T) {
 func TestCrushStatusHooksDistinguishRevivedHistoryFromNewTurn(t *testing.T) {
 	m := buildModel(t)
 	defaultEngine(t, m)
-	data, err := os.ReadFile("../status/testdata/crush/1.0.0/finished.txt")
+	data, err := os.ReadFile("../status/testdata/crush/1.1.0/finished.txt")
 	if err != nil {
 		t.Fatal(err)
 	}

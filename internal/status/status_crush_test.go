@@ -3,13 +3,14 @@ package status
 import (
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"testing"
 )
 
 func crushFrame(t *testing.T, name string) string {
 	t.Helper()
-	data, err := os.ReadFile(filepath.Join("testdata", "crush", "1.0.0", name+".txt"))
+	data, err := os.ReadFile(filepath.Join("testdata", "crush", "1.1.0", name+".txt"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -24,10 +25,17 @@ func TestCrushPanes(t *testing.T) {
 		{"idle-narrow", Idle},
 		{"draft", Idle},
 		{"working", Working},
+		{"working-focused", Working},
+		{"working-running", Working},
 		{"approval", Waiting},
 		{"picker", Waiting},
 		{"model-picker", Waiting},
 		{"commands", Waiting},
+		{"attachments", Waiting},
+		{"oauth", Waiting},
+		{"oauth-session", Waiting},
+		{"oauth-browser", Waiting},
+		{"oauth-success", Waiting},
 		{"finished", Finished},
 		{"resumed", Idle},
 	} {
@@ -41,7 +49,7 @@ func TestCrushPanes(t *testing.T) {
 
 func TestCrushDialogsHoldTyping(t *testing.T) {
 	engine := defaultEngine(t)
-	for frame, want := range map[string]string{"approval": Waiting, "picker": Waiting, "model-picker": Waiting, "commands": Waiting, "working": Working, "idle": "", "finished": "", "resumed": ""} {
+	for frame, want := range map[string]string{"approval": Waiting, "picker": Waiting, "model-picker": Waiting, "commands": Waiting, "working": Working, "working-focused": Working, "working-running": Working, "attachments": Waiting, "oauth-session": Waiting, "oauth-browser": Waiting, "idle": "", "finished": "", "resumed": ""} {
 		if got := engine.TypingHold("crush", crushFrame(t, frame)); got != want {
 			t.Fatalf("TypingHold(%s) = %q want %q", frame, got, want)
 		}
@@ -109,32 +117,48 @@ func TestCrushPromptNamingPermissionDialogDoesNotWait(t *testing.T) {
 	}
 }
 
+// crushSpinnerRow is the working row of a captured pane: the scramble
+// characters, the label and the elapsed time, as wide as the pane drew it.
+func crushSpinnerRow(t *testing.T, pane string) string {
+	t.Helper()
+	row := regexp.MustCompile(`(?m)^[^\n]*\S{10,} Thinking \d+s[^\n]*$`).FindString(pane)
+	if row == "" {
+		t.Fatal("no spinner row in the capture")
+	}
+	return row
+}
+
 func TestCrushEchoedPromptDoesNotMatchWorkingSpinner(t *testing.T) {
 	engine := defaultEngine(t)
-	resting := strings.Replace(crushFrame(t, "resumed"), "se the bash tool to run touch crush-permission-probe, then stop.", "Task 1s", 1)
-	if !strings.Contains(resting, " │ Task 1s") {
-		t.Fatal("echo replacement did not change the fixture")
+	echo := "Write a detailed 2000 word explanation of garbage collection."
+	for _, text := range []string{"Task 1s", "Running 12s...", "10_DCd!FD(2b!_F Thinking 11s"} {
+		resting := strings.Replace(crushFrame(t, "resumed"), echo, text, 1)
+		if !strings.Contains(resting, " │ "+text) {
+			t.Fatalf("replacing the echo with %q did not change the fixture", text)
+		}
+		if got, _ := engine.Match("crush", resting); got != Idle {
+			t.Fatalf("echoed %q = %q want idle", text, got)
+		}
+		if got := engine.TypingHold("crush", resting); got != "" {
+			t.Fatalf("echoed %q typing hold = %q want none", text, got)
+		}
 	}
-	if got, _ := engine.Match("crush", resting); got != Idle {
-		t.Fatalf("echoed Task 1s = %q want idle", got)
-	}
-	if got := engine.TypingHold("crush", resting); got != "" {
-		t.Fatalf("echoed Task 1s typing hold = %q want none", got)
-	}
-	quotedSpinner := strings.Replace(crushFrame(t, "resumed"), "se the bash tool to run touch crush-permission-probe, then stop.", "BD€aB8AC0d%%%f£ Thinking 10s", 1)
-	if got, _ := engine.Match("crush", quotedSpinner); got != Idle {
-		t.Fatalf("echoed spinner = %q want idle", got)
-	}
-	for _, spinner := range []string{
-		"   BD€aB8AC0d%%%f£ Summarizing 4s",
-		" ▌ BD€aB8AC0d%%%f£ Running 2s",
+	working := crushFrame(t, "working")
+	spinner := crushSpinnerRow(t, working)
+	for _, row := range []string{
+		"   10_DCd!FD(2b!_F Summarizing 4s",
+		" ▌ 10_DCd!FD(2b!_F Running 2s",
+		"   Running 1m 20s...",
 	} {
-		pane := strings.Replace(crushFrame(t, "working"), "   BD€aB8AC0d%%%f£ Thinking 10s", spinner, 1)
+		pane := strings.Replace(working, spinner, row, 1)
+		if pane == working {
+			t.Fatalf("spinner %q did not replace %q", row, spinner)
+		}
 		if got, _ := engine.Match("crush", pane); got != Working {
-			t.Fatalf("spinner %q = %q want working", spinner, got)
+			t.Fatalf("spinner %q = %q want working", row, got)
 		}
 		if got := engine.TypingHold("crush", pane); got != Working {
-			t.Fatalf("spinner %q typing hold = %q want working", spinner, got)
+			t.Fatalf("spinner %q typing hold = %q want working", row, got)
 		}
 	}
 }
@@ -146,6 +170,9 @@ func TestCrushQuotedDialogsAndBusyFooterStayFinished(t *testing.T) {
 		"   │ Permission Required\n   │ Allow      Allow for Session      Deny\n   │ ←/→ choose • enter confirm • esc deny",
 		"   ▼ NORMAL   esc cancel • tab focus chat",
 		"   │ enter open • esc exit • ↑/↓ choose • ctrl+r rename • ctrl+x delete",
+		"   ▼ NORMAL   ←/→ choose • enter preview • del remove • esc back to typing",
+		" enter copy & open • esc cancel • c copy code …",
+		"   Running 11s...",
 	} {
 		pane := strings.Replace(finished, "CRUSH_FIXTURE_OK", quote, 1)
 		if got, _ := engine.Match("crush", pane); got != Finished {
@@ -154,5 +181,22 @@ func TestCrushQuotedDialogsAndBusyFooterStayFinished(t *testing.T) {
 		if got := engine.TypingHold("crush", pane); got != "" {
 			t.Fatalf("quoted typing hold = %q want none", got)
 		}
+	}
+}
+
+// A dialog box drawn over the transcript waits on the user wherever the box
+// sits relative to the newest turn's end, so the box's rows are read before
+// the turn's; a box no rule reads leaves the turn's scope as it was.
+func TestCrushDialogBoxIsReadAboveTheNewestTurnEnd(t *testing.T) {
+	engine := defaultEngine(t)
+	renamed := crushFrame(t, "rename")
+	if got, _ := engine.Match("crush", renamed); got != Waiting {
+		t.Fatalf("rename dialog above the turn's end = %q want waiting", got)
+	}
+	// The same rows over a reply that printed a box of its own: no rule
+	// reads the box, so the turn's own rows decide.
+	reply := strings.Replace(crushFrame(t, "finished"), "CRUSH_FIXTURE_OK", "│ tally │\n   ╰──────╯", 1)
+	if got, _ := engine.Match("crush", reply); got != Finished {
+		t.Fatalf("a box printed in a reply = %q want finished", got)
 	}
 }
