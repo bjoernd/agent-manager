@@ -80,7 +80,7 @@ func crushForwardsSession(entry string) (forwards, declaredAgain bool) {
 	if rest != "" && !strings.ContainsRune(";|&", rune(rest[0])) {
 		return false, false
 	}
-	return true, rest != "" && crushManualDeclaration.MatchString(strings.TrimLeft(rest[1:], " \t"))
+	return true, rest != "" && crushManualDeclaration.MatchString(strings.TrimLeft(rest, ";|& \t"))
 }
 
 func crushManualEntries(data []byte) []string {

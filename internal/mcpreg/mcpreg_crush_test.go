@@ -441,7 +441,8 @@ func TestApplyCrushReadsAManualRegistrationByTheStartOfItsLine(t *testing.T) {
 		{name: "unterminated quoted value", entry: `mcp add agent-manager --type stdio --command /opt/agent-manager --args mcp --env AGENT_MANAGER_SESSION_ID "${AGENT_MANAGER_SESSION_ID}` + "\n", refused: "AGENT_MANAGER_SESSION_ID"},
 		{name: "forwarding inside a trailing comment", entry: `mcp add agent-manager --type stdio --command /opt/agent-manager --args mcp # --env AGENT_MANAGER_SESSION_ID "${AGENT_MANAGER_SESSION_ID}"` + "\n", refused: "AGENT_MANAGER_SESSION_ID"},
 		{name: "declared twice", entry: entry + "\n" + `mcp add "agent-manager" --type stdio --command /opt/agent-manager --args mcp --env AGENT_MANAGER_SESSION_ID "${AGENT_MANAGER_SESSION_ID}"` + "\n", refused: "multiple"},
-		{name: "second declaration after a separator", entry: entry + "; mcp add agent-manager --type stdio --command /opt/other --args mcp" + "\n", refused: "multiple"},
+		{name: "second declaration after a semicolon", entry: entry + "; mcp add agent-manager --type stdio --command /opt/other --args mcp" + "\n", refused: "multiple"},
+		{name: "second declaration after an and", entry: entry + " && mcp add agent-manager --type stdio --command /opt/other --args mcp" + "\n", refused: "multiple"},
 		{name: "backslash then a space is no continuation", entry: "mcp add agent-manager \\\n  --type stdio --command /opt/agent-manager --args mcp \\ \n  --env AGENT_MANAGER_SESSION_ID \"${AGENT_MANAGER_SESSION_ID}\"\n", refused: "AGENT_MANAGER_SESSION_ID"},
 		{name: "flag glued by a continuation", entry: `mcp add agent-manager --type stdio --command /opt/agent-manager --args mcp\` + "\n" + `--env AGENT_MANAGER_SESSION_ID "${AGENT_MANAGER_SESSION_ID}"` + "\n", refused: "AGENT_MANAGER_SESSION_ID"},
 	} {
