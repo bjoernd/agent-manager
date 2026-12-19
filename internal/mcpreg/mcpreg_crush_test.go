@@ -57,7 +57,7 @@ func TestApplyCrushRegistersInCrushrcWithTheLaunchSession(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := "mcp add agent-manager --type stdio --command '/opt/bin/agent-manager' --args mcp --env AGENT_MANAGER_SESSION_ID \"${AGENT_MANAGER_SESSION_ID}\""
+	want := "mcp add agent-manager --type stdio --command '/opt/bin/agent-manager' --args mcp --env AGENT_MANAGER_SESSION_ID \"${AGENT_MANAGER_SESSION_ID:-}\""
 	if !strings.Contains(string(data), want) {
 		t.Fatalf("crushrc = %q, want entry %q", data, want)
 	}
@@ -197,7 +197,7 @@ func TestApplyCrushRefusesBrokenManagedMarkers(t *testing.T) {
 func TestApplyCrushLeavesAManualRegistrationAlone(t *testing.T) {
 	config := t.TempDir()
 	path := filepath.Join(config, "crushrc")
-	original := "mcp add agent-manager --type stdio --command /opt/agent-manager --args mcp --env AGENT_MANAGER_SESSION_ID \"${AGENT_MANAGER_SESSION_ID}\"\n"
+	original := "mcp add agent-manager --type stdio --command /opt/agent-manager --args mcp --env AGENT_MANAGER_SESSION_ID \"${AGENT_MANAGER_SESSION_ID:-}\"\n"
 	if err := os.WriteFile(path, []byte(original), 0o600); err != nil {
 		t.Fatal(err)
 	}
@@ -304,7 +304,7 @@ func TestApplyCrushRejectsDuplicateManualRegistration(t *testing.T) {
 	original := "# Begin agent-manager MCP registration\n" +
 		"mcp add agent-manager --type stdio --command '/opt/agent-manager' --args mcp --env AGENT_MANAGER_SESSION_ID \"${AGENT_MANAGER_SESSION_ID}\"\n" +
 		"# End agent-manager MCP registration\n" +
-		"mcp add agent-manager --type stdio --command /opt/agent-manager --args mcp --env AGENT_MANAGER_SESSION_ID \"${AGENT_MANAGER_SESSION_ID}\"\n"
+		"mcp add agent-manager --type stdio --command /opt/agent-manager --args mcp --env AGENT_MANAGER_SESSION_ID \"${AGENT_MANAGER_SESSION_ID:-}\"\n"
 	if err := os.WriteFile(path, []byte(original), 0o600); err != nil {
 		t.Fatal(err)
 	}
@@ -324,7 +324,7 @@ func TestApplyCrushRejectsDuplicateManualRegistration(t *testing.T) {
 func TestApplyCrushRejectsMultipleValidManualRegistrations(t *testing.T) {
 	config := t.TempDir()
 	path := filepath.Join(config, "crushrc")
-	entry := "mcp add agent-manager --type stdio --command /opt/agent-manager --args mcp --env AGENT_MANAGER_SESSION_ID \"${AGENT_MANAGER_SESSION_ID}\"\n"
+	entry := "mcp add agent-manager --type stdio --command /opt/agent-manager --args mcp --env AGENT_MANAGER_SESSION_ID \"${AGENT_MANAGER_SESSION_ID:-}\"\n"
 	original := entry + entry
 	if err := os.WriteFile(path, []byte(original), 0o600); err != nil {
 		t.Fatal(err)
@@ -406,48 +406,49 @@ func applyCrushEntry(t *testing.T, entry string) string {
 // costs the line it was written on: the launch installs the managed block
 // once that line is gone.
 func TestApplyCrushReadsAManualRegistrationByTheStartOfItsLine(t *testing.T) {
-	entry := `mcp add agent-manager --type stdio --command /opt/agent-manager --args mcp --env AGENT_MANAGER_SESSION_ID "${AGENT_MANAGER_SESSION_ID}"`
+	entry := `mcp add agent-manager --type stdio --command /opt/agent-manager --args mcp --env AGENT_MANAGER_SESSION_ID "${AGENT_MANAGER_SESSION_ID:-}"`
 	for _, tc := range []struct {
 		name, entry string
 		// refused is the words the refusal carries, empty for an accepted entry.
 		refused string
 	}{
 		{name: "the managed form", entry: entry + "\n"},
-		{name: "single-quoted name", entry: `mcp add 'agent-manager' --type stdio --command /opt/agent-manager --args mcp --env AGENT_MANAGER_SESSION_ID "${AGENT_MANAGER_SESSION_ID}"` + "\n"},
-		{name: "double-quoted name", entry: `mcp add "agent-manager" --type stdio --command /opt/agent-manager --args mcp --env AGENT_MANAGER_SESSION_ID "${AGENT_MANAGER_SESSION_ID}"` + "\n"},
-		{name: "quoted path with an apostrophe", entry: `mcp add agent-manager --type stdio --command '/opt/it'"'"'s/agent-manager' --args mcp --env AGENT_MANAGER_SESSION_ID "${AGENT_MANAGER_SESSION_ID}"` + "\n"},
-		{name: "quoted path with a space and a hash", entry: `mcp add agent-manager --type stdio --command '/opt/My #Tools/agent-manager' --args mcp --env AGENT_MANAGER_SESSION_ID "${AGENT_MANAGER_SESSION_ID}"` + "\n"},
-		{name: "separated by tabs", entry: "mcp\tadd\tagent-manager\t--type stdio --command /opt/agent-manager --args mcp --env AGENT_MANAGER_SESSION_ID \"${AGENT_MANAGER_SESSION_ID}\"\n"},
+		{name: "single-quoted name", entry: `mcp add 'agent-manager' --type stdio --command /opt/agent-manager --args mcp --env AGENT_MANAGER_SESSION_ID "${AGENT_MANAGER_SESSION_ID:-}"` + "\n"},
+		{name: "double-quoted name", entry: `mcp add "agent-manager" --type stdio --command /opt/agent-manager --args mcp --env AGENT_MANAGER_SESSION_ID "${AGENT_MANAGER_SESSION_ID:-}"` + "\n"},
+		{name: "quoted path with an apostrophe", entry: `mcp add agent-manager --type stdio --command '/opt/it'"'"'s/agent-manager' --args mcp --env AGENT_MANAGER_SESSION_ID "${AGENT_MANAGER_SESSION_ID:-}"` + "\n"},
+		{name: "quoted path with a space and a hash", entry: `mcp add agent-manager --type stdio --command '/opt/My #Tools/agent-manager' --args mcp --env AGENT_MANAGER_SESSION_ID "${AGENT_MANAGER_SESSION_ID:-}"` + "\n"},
+		{name: "separated by tabs", entry: "mcp\tadd\tagent-manager\t--type stdio --command /opt/agent-manager --args mcp --env AGENT_MANAGER_SESSION_ID \"${AGENT_MANAGER_SESSION_ID:-}\"\n"},
 		{name: "after a comment ending in a backslash", entry: "# a comment ending in \\\n" + entry + "\n"},
-		{name: "continued after spaces", entry: "mcp add agent-manager \\\n  --type stdio --command /opt/agent-manager --args mcp \\\n  --env AGENT_MANAGER_SESSION_ID \"${AGENT_MANAGER_SESSION_ID}\"\n"},
-		{name: "wrapped after a quoted path", entry: "mcp add agent-manager --type stdio --command '/opt/My #Tools/agent-manager' \\\n  --args mcp --env AGENT_MANAGER_SESSION_ID \"${AGENT_MANAGER_SESSION_ID}\"\n"},
-		{name: "value split across lines", entry: `mcp add agent-manager --type stdio --command /opt/agent-manager --args mcp --env AGENT_MANAGER_SESSION_ID "${AGENT_MANA\` + "\n" + `GER_SESSION_ID}"` + "\n"},
+		{name: "continued after spaces", entry: "mcp add agent-manager \\\n  --type stdio --command /opt/agent-manager --args mcp \\\n  --env AGENT_MANAGER_SESSION_ID \"${AGENT_MANAGER_SESSION_ID:-}\"\n"},
+		{name: "wrapped after a quoted path", entry: "mcp add agent-manager --type stdio --command '/opt/My #Tools/agent-manager' \\\n  --args mcp --env AGENT_MANAGER_SESSION_ID \"${AGENT_MANAGER_SESSION_ID:-}\"\n"},
+		{name: "value split across lines", entry: `mcp add agent-manager --type stdio --command /opt/agent-manager --args mcp --env AGENT_MANAGER_SESSION_ID "${AGENT_MANA\` + "\n" + `GER_SESSION_ID:-}"` + "\n"},
 		{name: "without forwarding", entry: `mcp add agent-manager --type stdio --command /opt/agent-manager --args mcp` + "\n", refused: "AGENT_MANAGER_SESSION_ID"},
 		{name: "tabs without forwarding", entry: "mcp\tadd\tagent-manager\t--type stdio --command /opt/agent-manager --args mcp\n", refused: "AGENT_MANAGER_SESSION_ID"},
-		{name: "longer variable name", entry: `mcp add agent-manager --type stdio --command /opt/agent-manager --args mcp --env AGENT_MANAGER_SESSION_ID_OTHER "${AGENT_MANAGER_SESSION_ID}"` + "\n", refused: "AGENT_MANAGER_SESSION_ID"},
+		{name: "no default on the session id", entry: `mcp add agent-manager --type stdio --command /opt/agent-manager --args mcp --env AGENT_MANAGER_SESSION_ID "${AGENT_MANAGER_SESSION_ID}"` + "\n", refused: "AGENT_MANAGER_SESSION_ID"},
+		{name: "longer variable name", entry: `mcp add agent-manager --type stdio --command /opt/agent-manager --args mcp --env AGENT_MANAGER_SESSION_ID_OTHER "${AGENT_MANAGER_SESSION_ID:-}"` + "\n", refused: "AGENT_MANAGER_SESSION_ID"},
 		{name: "single-quoted value", entry: `mcp add agent-manager --type stdio --command /opt/agent-manager --args mcp --env AGENT_MANAGER_SESSION_ID '${AGENT_MANAGER_SESSION_ID}'` + "\n", refused: "AGENT_MANAGER_SESSION_ID"},
 		{name: "bare value", entry: `mcp add agent-manager --type stdio --command /opt/agent-manager --args mcp --env AGENT_MANAGER_SESSION_ID ${AGENT_MANAGER_SESSION_ID}` + "\n", refused: "AGENT_MANAGER_SESSION_ID"},
-		{name: "quoted flag and name", entry: `mcp add agent-manager --type stdio --command /opt/agent-manager --args mcp "--env" "AGENT_MANAGER_SESSION_ID" "${AGENT_MANAGER_SESSION_ID}"` + "\n", refused: "AGENT_MANAGER_SESSION_ID"},
+		{name: "quoted flag and name", entry: `mcp add agent-manager --type stdio --command /opt/agent-manager --args mcp "--env" "AGENT_MANAGER_SESSION_ID" "${AGENT_MANAGER_SESSION_ID:-}"` + "\n", refused: "AGENT_MANAGER_SESSION_ID"},
 		{name: "semicolon after the value", entry: entry + ";\n", refused: "line of its own"},
 		{name: "another command after a semicolon", entry: entry + `; cache="$(printf ready)"` + "\n", refused: "line of its own"},
 		{name: "extra argument after the value", entry: entry + " --timeout 5" + "\n", refused: "line of its own"},
 		{name: "trailing comment", entry: entry + " # added by hand" + "\n", refused: "line of its own"},
-		{name: "escaped space in the path", entry: `mcp add agent-manager --type stdio --command /opt/My\ #Tools/agent-manager --args mcp --env AGENT_MANAGER_SESSION_ID "${AGENT_MANAGER_SESSION_ID}"` + "\n", refused: "AGENT_MANAGER_SESSION_ID"},
-		{name: "forwarding inside a quoted args value", entry: `mcp add agent-manager --type stdio --command /opt/agent-manager --args 'mcp --env AGENT_MANAGER_SESSION_ID "${AGENT_MANAGER_SESSION_ID}" '` + "\n", refused: "AGENT_MANAGER_SESSION_ID"},
-		{name: "command through a substitution", entry: `mcp add agent-manager --type stdio --command "$(command -v agent-manager)" --args mcp --env AGENT_MANAGER_SESSION_ID "${AGENT_MANAGER_SESSION_ID}"` + "\n", refused: "AGENT_MANAGER_SESSION_ID"},
-		{name: "forwarding inside a command substitution", entry: `mcp add agent-manager --type stdio --command /opt/agent-manager --args mcp $(printf x '--env' AGENT_MANAGER_SESSION_ID "${AGENT_MANAGER_SESSION_ID}" unused)` + "\n", refused: "AGENT_MANAGER_SESSION_ID"},
+		{name: "escaped space in the path", entry: `mcp add agent-manager --type stdio --command /opt/My\ #Tools/agent-manager --args mcp --env AGENT_MANAGER_SESSION_ID "${AGENT_MANAGER_SESSION_ID:-}"` + "\n", refused: "AGENT_MANAGER_SESSION_ID"},
+		{name: "forwarding inside a quoted args value", entry: `mcp add agent-manager --type stdio --command /opt/agent-manager --args 'mcp --env AGENT_MANAGER_SESSION_ID "${AGENT_MANAGER_SESSION_ID:-}" '` + "\n", refused: "AGENT_MANAGER_SESSION_ID"},
+		{name: "command through a substitution", entry: `mcp add agent-manager --type stdio --command "$(command -v agent-manager)" --args mcp --env AGENT_MANAGER_SESSION_ID "${AGENT_MANAGER_SESSION_ID:-}"` + "\n", refused: "AGENT_MANAGER_SESSION_ID"},
+		{name: "forwarding inside a command substitution", entry: `mcp add agent-manager --type stdio --command /opt/agent-manager --args mcp $(printf x '--env' AGENT_MANAGER_SESSION_ID "${AGENT_MANAGER_SESSION_ID:-}" unused)` + "\n", refused: "AGENT_MANAGER_SESSION_ID"},
 		{name: "continued without forwarding", entry: "mcp add agent-manager \\\n  --type stdio --command /opt/agent-manager --args mcp\n", refused: "AGENT_MANAGER_SESSION_ID"},
 		{name: "quoted name without forwarding", entry: `mcp add 'agent-manager' --type stdio --command /opt/agent-manager --args mcp` + "\n", refused: "AGENT_MANAGER_SESSION_ID"},
 		{name: "unterminated quoted value", entry: `mcp add agent-manager --type stdio --command /opt/agent-manager --args mcp --env AGENT_MANAGER_SESSION_ID "${AGENT_MANAGER_SESSION_ID}` + "\n", refused: "AGENT_MANAGER_SESSION_ID"},
-		{name: "forwarding inside a trailing comment", entry: `mcp add agent-manager --type stdio --command /opt/agent-manager --args mcp # --env AGENT_MANAGER_SESSION_ID "${AGENT_MANAGER_SESSION_ID}"` + "\n", refused: "AGENT_MANAGER_SESSION_ID"},
-		{name: "declared twice", entry: entry + "\n" + `mcp add "agent-manager" --type stdio --command /opt/agent-manager --args mcp --env AGENT_MANAGER_SESSION_ID "${AGENT_MANAGER_SESSION_ID}"` + "\n", refused: "multiple"},
+		{name: "forwarding inside a trailing comment", entry: `mcp add agent-manager --type stdio --command /opt/agent-manager --args mcp # --env AGENT_MANAGER_SESSION_ID "${AGENT_MANAGER_SESSION_ID:-}"` + "\n", refused: "AGENT_MANAGER_SESSION_ID"},
+		{name: "declared twice", entry: entry + "\n" + `mcp add "agent-manager" --type stdio --command /opt/agent-manager --args mcp --env AGENT_MANAGER_SESSION_ID "${AGENT_MANAGER_SESSION_ID:-}"` + "\n", refused: "multiple"},
 		{name: "second declaration after a semicolon", entry: entry + "; mcp add agent-manager --type stdio --command /opt/other --args mcp" + "\n", refused: "line of its own"},
 		{name: "second declaration after an and", entry: entry + " && mcp add agent-manager --type stdio --command /opt/other --args mcp" + "\n", refused: "line of its own"},
 		{name: "second declaration after an unrelated command", entry: entry + `; cache="$(printf ready)"; ; mcp add agent-manager --type stdio --command /opt/other --args mcp` + "\n", refused: "line of its own"},
 		{name: "second declaration in a conditional", entry: entry + "; if true; then ; mcp add agent-manager --type stdio --command /opt/other --args mcp; fi" + "\n", refused: "line of its own"},
 		{name: "second declaration in a subshell", entry: entry + "; ( ; mcp add agent-manager --type stdio --command /opt/other --args mcp )" + "\n", refused: "line of its own"},
-		{name: "backslash then a space is no continuation", entry: "mcp add agent-manager \\\n  --type stdio --command /opt/agent-manager --args mcp \\ \n  --env AGENT_MANAGER_SESSION_ID \"${AGENT_MANAGER_SESSION_ID}\"\n", refused: "AGENT_MANAGER_SESSION_ID"},
-		{name: "flag glued by a continuation", entry: `mcp add agent-manager --type stdio --command /opt/agent-manager --args mcp\` + "\n" + `--env AGENT_MANAGER_SESSION_ID "${AGENT_MANAGER_SESSION_ID}"` + "\n", refused: "AGENT_MANAGER_SESSION_ID"},
+		{name: "backslash then a space is no continuation", entry: "mcp add agent-manager \\\n  --type stdio --command /opt/agent-manager --args mcp \\ \n  --env AGENT_MANAGER_SESSION_ID \"${AGENT_MANAGER_SESSION_ID:-}\"\n", refused: "AGENT_MANAGER_SESSION_ID"},
+		{name: "flag glued by a continuation", entry: `mcp add agent-manager --type stdio --command /opt/agent-manager --args mcp\` + "\n" + `--env AGENT_MANAGER_SESSION_ID "${AGENT_MANAGER_SESSION_ID:-}"` + "\n", refused: "AGENT_MANAGER_SESSION_ID"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			refused := applyCrushEntry(t, tc.entry)
@@ -483,7 +484,7 @@ func applyCrushrc(t *testing.T, content string) (string, error) {
 // declaration after a comment on the same line, and a line a continued
 // command takes as its arguments.
 func TestApplyCrushSeesNoDeclarationInComments(t *testing.T) {
-	entry := `mcp add agent-manager --type stdio --command /opt/agent-manager --args mcp --env AGENT_MANAGER_SESSION_ID "${AGENT_MANAGER_SESSION_ID}"`
+	entry := `mcp add agent-manager --type stdio --command /opt/agent-manager --args mcp --env AGENT_MANAGER_SESSION_ID "${AGENT_MANAGER_SESSION_ID:-}"`
 	for _, tc := range []struct{ name, content string }{
 		{"comment line", "# example; mcp add agent-manager --args mcp\n"},
 		{"comment after a separator", "FOO=1 ; # note; mcp add agent-manager --args mcp\n"},
