@@ -113,7 +113,10 @@ func TestTrackConversationEndReturnsARowLookupFailure(t *testing.T) {
 	}
 }
 
-func TestTrackConversationLockTimeoutWritesNoStatus(t *testing.T) {
+// A status lock another hook holds for the whole wait keeps the status from
+// being written, but not the conversation from being adopted: the next
+// event of that conversation must find the row on it.
+func TestTrackConversationLockTimeoutWritesNoStatusButReportsTheConversation(t *testing.T) {
 	configDir, st := conversationStore(t)
 	testenv.Must(t, st.CreateSession(store.Session{ID: "abcd1234", Name: "crush", Tool: "crush", Cwd: t.TempDir(), Status: status.Idle}))
 	runningAs(t, "abcd1234", 0)
@@ -128,6 +131,9 @@ func TestTrackConversationLockTimeoutWritesNoStatus(t *testing.T) {
 	}
 	if _, err := os.Stat(statusFile); !os.IsNotExist(err) {
 		t.Fatalf("lock timeout wrote a status file: %v", err)
+	}
+	if got := storedConversation(t, st, "abcd1234"); got != "conv-a" {
+		t.Fatalf("row is on %q after a lock timeout, want conv-a: adoption was lost with the status", got)
 	}
 }
 

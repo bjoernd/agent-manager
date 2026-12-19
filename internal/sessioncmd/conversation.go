@@ -104,15 +104,6 @@ func TrackConversation(configDir string, args []string, stdin io.Reader) error {
 		return err
 	}
 	defer st.Close()
-	if *state != "" {
-		ctx, cancel := context.WithTimeout(context.Background(), reportWait)
-		defer cancel()
-		unlock, err := atomicfile.Lock(ctx, statusFile)
-		if err != nil {
-			return err
-		}
-		defer func() { _ = unlock() }()
-	}
 	if !launched {
 		if err := st.OwnConversation(row, *tool, reported); err != nil {
 			return err
@@ -122,22 +113,25 @@ func TrackConversation(configDir string, args []string, stdin io.Reader) error {
 			return err
 		}
 	}
-	if *stateEvent == "end" {
-		current, err := st.Get(row)
-		if err != nil {
+	if *stateEvent != "end" {
+		if err := reportConversation(st, row, *tool, reported, launch, reportWait); err != nil {
 			return err
 		}
-		if current.AgentSessionID != reported || store.LaunchStamp(current.AgentLaunchedAt) != launch {
+		if *state == "" {
 			return nil
 		}
-		return writeHookStatus(statusFile, *state, reported, launch)
 	}
-	if err := reportConversation(st, row, *tool, reported, launch, reportWait); err != nil {
+	// The lock spans the row's check and the write, so a completion and the
+	// start of the next turn cannot interleave. Adoption comes first: a
+	// status lock another hook holds for the whole wait then costs the
+	// status alone, and the next event finds the row on the conversation.
+	ctx, cancel := context.WithTimeout(context.Background(), reportWait)
+	defer cancel()
+	unlock, err := atomicfile.Lock(ctx, statusFile)
+	if err != nil {
 		return err
 	}
-	if *state == "" {
-		return nil
-	}
+	defer func() { _ = unlock() }()
 	current, err := st.Get(row)
 	if err != nil {
 		return err
