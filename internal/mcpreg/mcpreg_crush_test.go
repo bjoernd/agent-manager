@@ -15,7 +15,10 @@ import (
 	"github.com/YoanWai/agent-manager/internal/testenv"
 )
 
-func TestApplyCrushLockWaitHonorsRegistrationTimeout(t *testing.T) {
+// A lock another writer holds for the whole registration is the deadline a
+// CLI that stops answering hits: the session can start without the tools,
+// and the next launch tries again.
+func TestApplyCrushAnswersAHeldLockWithATimeout(t *testing.T) {
 	shortenRegistrationTimeout(t, 30*time.Millisecond)
 	config := t.TempDir()
 	path := filepath.Join(config, "crushrc")
@@ -24,8 +27,12 @@ func TestApplyCrushLockWaitHonorsRegistrationTimeout(t *testing.T) {
 	defer func() { testenv.Must(t, unlock()) }()
 
 	env := map[string]string{"CRUSH_GLOBAL_CONFIG": config}
-	if _, err := Apply("crush", "/opt/bin/agent-manager", t.TempDir(), "crush", env, t.TempDir()); !errors.Is(err, context.DeadlineExceeded) {
-		t.Fatalf("Apply error = %v, want deadline exceeded", err)
+	var timedOut *TimeoutError
+	if _, err := Apply("crush", "/opt/bin/agent-manager", t.TempDir(), "crush", env, t.TempDir()); !errors.As(err, &timedOut) || timedOut.Tool != "crush" {
+		t.Fatalf("Apply error = %v, want a registration timeout for crush", err)
+	}
+	if env["CRUSH_CLIENT_SERVER"] != "" {
+		t.Fatalf("a launch without the registration was given the dedicated backend: %q", env["CRUSH_CLIENT_SERVER"])
 	}
 }
 

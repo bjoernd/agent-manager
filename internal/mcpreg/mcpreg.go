@@ -189,6 +189,12 @@ func Apply(style, exe, hooksDir, command string, env map[string]string, cwd stri
 		return command, nil
 	case "crush":
 		if err := ensureCrushRegistered(ctx, exe, env, cwd); err != nil {
+			if errors.Is(err, context.DeadlineExceeded) {
+				// A lock another writer holds for the whole wait is the
+				// CLI not answering: nothing was written, so the next
+				// launch tries again.
+				return "", &TimeoutError{Tool: "crush", Limit: RegistrationTimeout}
+			}
 			return "", err
 		}
 		// A shared Crush backend would bind all MCP calls in one directory to

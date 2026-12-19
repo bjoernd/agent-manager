@@ -16,10 +16,12 @@ import (
 	"github.com/YoanWai/agent-manager/internal/testenv"
 )
 
-func TestApplyCrushLockWaitHonorsRegistrationTimeout(t *testing.T) {
-	saved := crushReportingTimeout
-	crushReportingTimeout = 30 * time.Millisecond
-	t.Cleanup(func() { crushReportingTimeout = saved })
+// A lock another writer holds for the whole wait leaves the agent unwired:
+// the launch then starts it as it ran before this wiring existed.
+func TestApplyCrushAnswersAHeldLockWithATimeout(t *testing.T) {
+	saved := LockWait
+	LockWait = 30 * time.Millisecond
+	t.Cleanup(func() { LockWait = saved })
 	config := t.TempDir()
 	path := filepath.Join(config, "crushrc")
 	unlock, err := atomicfile.Lock(context.Background(), path)
@@ -28,8 +30,12 @@ func TestApplyCrushLockWaitHonorsRegistrationTimeout(t *testing.T) {
 
 	target := Target{Exe: "/opt/bin/agent-manager", Cwd: t.TempDir()}
 	env := map[string]string{"CRUSH_GLOBAL_CONFIG": config}
-	if _, err := Apply("crush", target, "crush", env); !errors.Is(err, context.DeadlineExceeded) {
-		t.Fatalf("Apply error = %v, want deadline exceeded", err)
+	var timedOut *LockTimeout
+	if _, err := Apply("crush", target, "crush", env); !errors.As(err, &timedOut) || timedOut.Tool != "crush" {
+		t.Fatalf("Apply error = %v, want a lock timeout for crush", err)
+	}
+	if _, err := os.Stat(path); !os.IsNotExist(err) {
+		t.Fatalf("a held lock's crushrc was written: %v", err)
 	}
 }
 

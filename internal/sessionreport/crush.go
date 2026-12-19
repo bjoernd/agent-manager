@@ -10,7 +10,9 @@ import (
 
 var crushReportBlock = crushrc.Block{Name: "agent-manager conversation reporting"}
 
-var crushReportingTimeout = 2 * time.Minute
+// LockWait is how long a launch waits for Crush's configuration lock, which
+// every writer of crushrc takes, before it starts the agent unwired.
+var LockWait = 2 * time.Minute
 
 // ensureCrushReporting keeps both lifecycle hooks in Crush's global Bash
 // configuration. SessionStart names a new conversation; TurnStart names the
