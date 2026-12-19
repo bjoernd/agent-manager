@@ -595,6 +595,11 @@ func TestApplyCrushReadsAManualRegistrationInItsOwnFormOnly(t *testing.T) {
 		{name: "quoted path with a space and a hash", entry: `mcp add agent-manager --type stdio --command '/opt/My #Tools/agent-manager' --args mcp --env AGENT_MANAGER_SESSION_ID "${AGENT_MANAGER_SESSION_ID}"` + "\n"},
 		{name: "semicolon after the value", entry: entry + ";\n"},
 		{name: "another command after a semicolon", entry: entry + `; cache="$(printf ready)"` + "\n"},
+		{name: "wrapped after a quoted path", entry: "mcp add agent-manager --type stdio --command '/opt/My #Tools/agent-manager' \\\n  --args mcp --env AGENT_MANAGER_SESSION_ID \"${AGENT_MANAGER_SESSION_ID}\"\n"},
+		{name: "quoted path naming a declaration", entry: `mcp add agent-manager --type stdio --command '/opt/a; mcp add agent-manager b/x' --args mcp --env AGENT_MANAGER_SESSION_ID "${AGENT_MANAGER_SESSION_ID}"` + "\n"},
+		{name: "value split across lines", entry: `mcp add agent-manager --type stdio --command /opt/agent-manager --args mcp --env AGENT_MANAGER_SESSION_ID "${AGENT_MANA\` + "\n" + `GER_SESSION_ID}"` + "\n"},
+		{name: "assignment before it", entry: "X=1 " + entry + "\n"},
+		{name: "assignment with a quoted value before it", entry: "X='a b' Y=\"c\" " + entry + "\n"},
 		{name: "continued after spaces", entry: "mcp add agent-manager \\\n  --type stdio --command /opt/agent-manager --args mcp \\\n  --env AGENT_MANAGER_SESSION_ID \"${AGENT_MANAGER_SESSION_ID}\"\n"},
 		{name: "separated by tabs", entry: "mcp\tadd\tagent-manager\t--type stdio --command /opt/agent-manager --args mcp --env AGENT_MANAGER_SESSION_ID \"${AGENT_MANAGER_SESSION_ID}\"\n"},
 		{name: "inline comment ending in a backslash before it", entry: "LABEL=ready # note \\\n" + entry + "\n"},
@@ -616,8 +621,12 @@ func TestApplyCrushReadsAManualRegistrationInItsOwnFormOnly(t *testing.T) {
 		{name: "second declaration after a separator", entry: entry + "; mcp add agent-manager --type stdio --command /opt/x --args mcp" + "\n", refused: "multiple"},
 		{name: "registration hidden behind an inline comment", entry: "LABEL=ready # note \\\n" + "mcp add agent-manager --type stdio --command /opt/agent-manager --args mcp" + "\n", refused: "AGENT_MANAGER_SESSION_ID"},
 		{name: "registration hidden behind an escaped backslash", entry: "cd /opt/x\\\\\n" + "mcp add agent-manager --type stdio --command /opt/agent-manager --args mcp" + "\n", refused: "AGENT_MANAGER_SESSION_ID"},
-		// A line with a quote on it is not joined, so a value split inside quotes is no form.
-		{name: "value split across lines", entry: `mcp add agent-manager --type stdio --command /opt/agent-manager --args mcp --env AGENT_MANAGER_SESSION_ID "${AGENT_MANA\` + "\n" + `GER_SESSION_ID}"` + "\n", refused: "AGENT_MANAGER_SESSION_ID"},
+		// Inside single quotes a backslash-newline stays, so a flag split there is no flag.
+		// A line with a substitution in it is read as it lies: a declaration
+		// it mentions after a separator is counted, and it joins nothing.
+		{name: "comment after a substitution", entry: "X=\"$(printf ready)\" # ; mcp add agent-manager --args mcp\n", refused: "AGENT_MANAGER_SESSION_ID"},
+		{name: "registration continued from a substitution line", entry: "X=\"$(foo)\" \\\nmcp add agent-manager --type stdio --command /opt/agent-manager --args mcp\n", refused: "AGENT_MANAGER_SESSION_ID"},
+		{name: "assignment before one without forwarding", entry: "X=1 mcp add agent-manager --type stdio --command /opt/agent-manager --args mcp" + "\n", refused: "AGENT_MANAGER_SESSION_ID"},
 		{name: "flag glued by a continuation", entry: `mcp add agent-manager --type stdio --command /opt/agent-manager --args mcp\` + "\n" + `--env AGENT_MANAGER_SESSION_ID "${AGENT_MANAGER_SESSION_ID}"` + "\n", refused: "AGENT_MANAGER_SESSION_ID"},
 		{name: "backslash-newline inside single quotes", entry: `mcp add agent-manager --type stdio --command /opt/agent-manager --args mcp '--e\` + "\n" + `nv' AGENT_MANAGER_SESSION_ID "${AGENT_MANAGER_SESSION_ID}"` + "\n", refused: "AGENT_MANAGER_SESSION_ID"},
 		{name: "an assignment with nested quotes before it", entry: "LABEL=\"$(printf '\"')\"\n" + entry + "\n"},
@@ -629,6 +638,46 @@ func TestApplyCrushReadsAManualRegistrationInItsOwnFormOnly(t *testing.T) {
 			}
 			if tc.refused == "" && refused != "" {
 				t.Fatalf("a registration in the managed form was refused: %s", refused)
+			}
+		})
+	}
+}
+
+// applyCrushrc writes content as a directory's crushrc, applies the Crush
+// registration, and answers the file afterwards.
+func applyCrushrc(t *testing.T, content string) (string, error) {
+	t.Helper()
+	config := t.TempDir()
+	path := filepath.Join(config, "crushrc")
+	testenv.Must(t, os.WriteFile(path, []byte(content), 0o600))
+	if _, err := Apply("crush", "/opt/agent-manager", t.TempDir(), "crush", map[string]string{"CRUSH_GLOBAL_CONFIG": config}, t.TempDir()); err != nil {
+		return "", err
+	}
+	data, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return string(data), nil
+}
+
+// Text that mentions the declaration without being one declares nothing, so
+// the managed block is installed beside it, unchanged itself: a comment, a
+// declaration after a comment on the same line, and a line a continued
+// command takes as its arguments.
+func TestApplyCrushSeesNoDeclarationInComments(t *testing.T) {
+	entry := `mcp add agent-manager --type stdio --command /opt/agent-manager --args mcp --env AGENT_MANAGER_SESSION_ID "${AGENT_MANAGER_SESSION_ID}"`
+	for _, tc := range []struct{ name, content string }{
+		{"comment line", "# example; mcp add agent-manager --args mcp\n"},
+		{"comment after a separator", "FOO=1 ; # note; mcp add agent-manager --args mcp\n"},
+		{"arguments of a continued echo", "echo \"example\" \\\n" + entry + "\n"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			after, err := applyCrushrc(t, tc.content)
+			if err != nil {
+				t.Fatalf("a declaration inside a comment or a command's arguments was refused: %v", err)
+			}
+			if !strings.HasPrefix(after, tc.content) || !strings.Contains(after, "# Begin agent-manager MCP registration") {
+				t.Fatalf("managed block was not installed beside the text: %q", after)
 			}
 		})
 	}
