@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"runtime"
 	"strings"
@@ -400,17 +401,21 @@ func applyCrushEntry(t *testing.T, entry string) string {
 }
 
 // The guard reads a manual registration by the start of its line, and
-// accepts it only in the form the manager writes, alone on its line. Bash reads a line by
-// rules a reader of this size cannot carry, and each attempt to read a
-// little more of them brought the next finding. A registration refused
-// costs the line it was written on: the launch installs the managed block
-// once that line is gone.
+// accepts it only in the form the manager writes, alone on its line. Bash
+// reads a line by rules a reader of this size cannot carry, and each
+// attempt to read a little more of them brought the next finding. Every
+// row is a line a shell would run, so a refusal is about the line's shape
+// and not its syntax. A registration refused costs the line it was
+// written on: the launch installs the managed block once that line is gone.
 func TestApplyCrushReadsAManualRegistrationByTheStartOfItsLine(t *testing.T) {
 	entry := `mcp add agent-manager --type stdio --command /opt/agent-manager --args mcp --env AGENT_MANAGER_SESSION_ID "${AGENT_MANAGER_SESSION_ID:-}"`
+	sh, _ := exec.LookPath("sh")
 	for _, tc := range []struct {
 		name, entry string
 		// refused is the words the refusal carries, empty for an accepted entry.
 		refused string
+		// unparseable marks a row no shell reads, which is its point.
+		unparseable bool
 	}{
 		{name: "the managed form", entry: entry + "\n"},
 		{name: "single-quoted name", entry: `mcp add 'agent-manager' --type stdio --command /opt/agent-manager --args mcp --env AGENT_MANAGER_SESSION_ID "${AGENT_MANAGER_SESSION_ID:-}"` + "\n"},
@@ -439,18 +444,25 @@ func TestApplyCrushReadsAManualRegistrationByTheStartOfItsLine(t *testing.T) {
 		{name: "forwarding inside a command substitution", entry: `mcp add agent-manager --type stdio --command /opt/agent-manager --args mcp $(printf x '--env' AGENT_MANAGER_SESSION_ID "${AGENT_MANAGER_SESSION_ID:-}" unused)` + "\n", refused: "AGENT_MANAGER_SESSION_ID"},
 		{name: "continued without forwarding", entry: "mcp add agent-manager \\\n  --type stdio --command /opt/agent-manager --args mcp\n", refused: "AGENT_MANAGER_SESSION_ID"},
 		{name: "quoted name without forwarding", entry: `mcp add 'agent-manager' --type stdio --command /opt/agent-manager --args mcp` + "\n", refused: "AGENT_MANAGER_SESSION_ID"},
-		{name: "unterminated quoted value", entry: `mcp add agent-manager --type stdio --command /opt/agent-manager --args mcp --env AGENT_MANAGER_SESSION_ID "${AGENT_MANAGER_SESSION_ID}` + "\n", refused: "AGENT_MANAGER_SESSION_ID"},
+		{name: "unterminated quoted value", entry: `mcp add agent-manager --type stdio --command /opt/agent-manager --args mcp --env AGENT_MANAGER_SESSION_ID "${AGENT_MANAGER_SESSION_ID}` + "\n", refused: "AGENT_MANAGER_SESSION_ID", unparseable: true},
 		{name: "forwarding inside a trailing comment", entry: `mcp add agent-manager --type stdio --command /opt/agent-manager --args mcp # --env AGENT_MANAGER_SESSION_ID "${AGENT_MANAGER_SESSION_ID:-}"` + "\n", refused: "AGENT_MANAGER_SESSION_ID"},
 		{name: "declared twice", entry: entry + "\n" + `mcp add "agent-manager" --type stdio --command /opt/agent-manager --args mcp --env AGENT_MANAGER_SESSION_ID "${AGENT_MANAGER_SESSION_ID:-}"` + "\n", refused: "multiple"},
 		{name: "second declaration after a semicolon", entry: entry + "; mcp add agent-manager --type stdio --command /opt/other --args mcp" + "\n", refused: "line of its own"},
 		{name: "second declaration after an and", entry: entry + " && mcp add agent-manager --type stdio --command /opt/other --args mcp" + "\n", refused: "line of its own"},
-		{name: "second declaration after an unrelated command", entry: entry + `; cache="$(printf ready)"; ; mcp add agent-manager --type stdio --command /opt/other --args mcp` + "\n", refused: "line of its own"},
-		{name: "second declaration in a conditional", entry: entry + "; if true; then ; mcp add agent-manager --type stdio --command /opt/other --args mcp; fi" + "\n", refused: "line of its own"},
-		{name: "second declaration in a subshell", entry: entry + "; ( ; mcp add agent-manager --type stdio --command /opt/other --args mcp )" + "\n", refused: "line of its own"},
+		{name: "second declaration after an unrelated command", entry: entry + `; cache="$(printf ready)"; mcp add agent-manager --type stdio --command /opt/other --args mcp` + "\n", refused: "line of its own"},
+		{name: "second declaration in a conditional", entry: entry + "; if true; then mcp add agent-manager --type stdio --command /opt/other --args mcp; fi" + "\n", refused: "line of its own"},
+		{name: "second declaration in a subshell", entry: entry + "; ( mcp add agent-manager --type stdio --command /opt/other --args mcp )" + "\n", refused: "line of its own"},
 		{name: "backslash then a space is no continuation", entry: "mcp add agent-manager \\\n  --type stdio --command /opt/agent-manager --args mcp \\ \n  --env AGENT_MANAGER_SESSION_ID \"${AGENT_MANAGER_SESSION_ID:-}\"\n", refused: "AGENT_MANAGER_SESSION_ID"},
 		{name: "flag glued by a continuation", entry: `mcp add agent-manager --type stdio --command /opt/agent-manager --args mcp\` + "\n" + `--env AGENT_MANAGER_SESSION_ID "${AGENT_MANAGER_SESSION_ID:-}"` + "\n", refused: "AGENT_MANAGER_SESSION_ID"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
+			if sh != "" && !tc.unparseable {
+				parse := exec.Command(sh, "-n")
+				parse.Stdin = strings.NewReader(tc.entry)
+				if out, err := parse.CombinedOutput(); err != nil {
+					t.Fatalf("no shell reads this row: %v\n%s", err, out)
+				}
+			}
 			refused := applyCrushEntry(t, tc.entry)
 			if !strings.Contains(refused, tc.refused) {
 				t.Fatalf("err = %q, want it to say %q", refused, tc.refused)
