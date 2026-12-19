@@ -337,155 +337,6 @@ func TestApplyCrushRejectsMultipleValidManualRegistrations(t *testing.T) {
 	}
 }
 
-func TestApplyCrushRejectsMultilineManualRegistrationWithoutForwarding(t *testing.T) {
-	config := t.TempDir()
-	path := filepath.Join(config, "crushrc")
-	original := "mcp add agent-manager \\\n  --type stdio --command /opt/agent-manager --args mcp\n"
-	if err := os.WriteFile(path, []byte(original), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	_, err := Apply("crush", "/opt/agent-manager", t.TempDir(), "crush", map[string]string{"CRUSH_GLOBAL_CONFIG": config}, t.TempDir())
-	if err == nil || !strings.Contains(err.Error(), "AGENT_MANAGER_SESSION_ID") {
-		t.Fatalf("err = %v", err)
-	}
-	data, readErr := os.ReadFile(path)
-	if readErr != nil {
-		t.Fatal(readErr)
-	}
-	if string(data) != original {
-		t.Fatalf("configuration changed: %q", data)
-	}
-}
-
-func TestApplyCrushAcceptsMultilineManualRegistrationWithForwarding(t *testing.T) {
-	config := t.TempDir()
-	path := filepath.Join(config, "crushrc")
-	original := "mcp add agent-manager \\\n  --type stdio --command /opt/agent-manager --args mcp \\\n  --env AGENT_MANAGER_SESSION_ID \"${AGENT_MANAGER_SESSION_ID}\"\n"
-	if err := os.WriteFile(path, []byte(original), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := Apply("crush", "/opt/agent-manager", t.TempDir(), "crush", map[string]string{"CRUSH_GLOBAL_CONFIG": config}, t.TempDir()); err != nil {
-		t.Fatal(err)
-	}
-	data, err := os.ReadFile(path)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if string(data) != original {
-		t.Fatalf("valid multiline registration changed: %q", data)
-	}
-}
-
-func TestApplyCrushRejectsLongerSessionVariableName(t *testing.T) {
-	config := t.TempDir()
-	path := filepath.Join(config, "crushrc")
-	original := "mcp add agent-manager --type stdio --command /opt/agent-manager --args mcp --env AGENT_MANAGER_SESSION_ID_OTHER \"${AGENT_MANAGER_SESSION_ID}\"\n"
-	if err := os.WriteFile(path, []byte(original), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	_, err := Apply("crush", "/opt/agent-manager", t.TempDir(), "crush", map[string]string{"CRUSH_GLOBAL_CONFIG": config}, t.TempDir())
-	if err == nil || !strings.Contains(err.Error(), "AGENT_MANAGER_SESSION_ID") {
-		t.Fatalf("err = %v", err)
-	}
-	data, readErr := os.ReadFile(path)
-	if readErr != nil {
-		t.Fatal(readErr)
-	}
-	if string(data) != original {
-		t.Fatalf("configuration changed: %q", data)
-	}
-}
-
-func TestApplyCrushRejectsUnterminatedQuotedSessionValue(t *testing.T) {
-	config := t.TempDir()
-	path := filepath.Join(config, "crushrc")
-	original := "mcp add agent-manager --type stdio --command /opt/agent-manager --args mcp --env AGENT_MANAGER_SESSION_ID \"${AGENT_MANAGER_SESSION_ID}\n"
-	if err := os.WriteFile(path, []byte(original), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	_, err := Apply("crush", "/opt/agent-manager", t.TempDir(), "crush", map[string]string{"CRUSH_GLOBAL_CONFIG": config}, t.TempDir())
-	if err == nil || !strings.Contains(err.Error(), "AGENT_MANAGER_SESSION_ID") {
-		t.Fatalf("err = %v", err)
-	}
-}
-
-func TestApplyCrushAcceptsSemicolonTerminatedManualRegistration(t *testing.T) {
-	config := t.TempDir()
-	path := filepath.Join(config, "crushrc")
-	original := "mcp add agent-manager --type stdio --command /opt/agent-manager --args mcp --env AGENT_MANAGER_SESSION_ID \"${AGENT_MANAGER_SESSION_ID}\";\n"
-	if err := os.WriteFile(path, []byte(original), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := Apply("crush", "/opt/agent-manager", t.TempDir(), "crush", map[string]string{"CRUSH_GLOBAL_CONFIG": config}, t.TempDir()); err != nil {
-		t.Fatal(err)
-	}
-	data, err := os.ReadFile(path)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if string(data) != original {
-		t.Fatalf("semicolon-terminated registration changed: %q", data)
-	}
-}
-
-func TestApplyCrushRejectsACommentedSessionFlag(t *testing.T) {
-	config := t.TempDir()
-	path := filepath.Join(config, "crushrc")
-	original := "mcp add agent-manager --type stdio --command /opt/agent-manager --args mcp # --env AGENT_MANAGER_SESSION_ID \"${AGENT_MANAGER_SESSION_ID}\"\n"
-	if err := os.WriteFile(path, []byte(original), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	_, err := Apply("crush", "/opt/agent-manager", t.TempDir(), "crush", map[string]string{"CRUSH_GLOBAL_CONFIG": config}, t.TempDir())
-	if err == nil || !strings.Contains(err.Error(), "AGENT_MANAGER_SESSION_ID") {
-		t.Fatalf("err = %v", err)
-	}
-	data, readErr := os.ReadFile(path)
-	if readErr != nil {
-		t.Fatal(readErr)
-	}
-	if string(data) != original {
-		t.Fatalf("configuration changed: %q", data)
-	}
-}
-
-func TestApplyCrushAcceptsEscapedWhitespaceBeforeAHash(t *testing.T) {
-	config := t.TempDir()
-	path := filepath.Join(config, "crushrc")
-	original := "mcp add agent-manager --type stdio --command /opt/My\\ #Tools/agent-manager --args mcp --env AGENT_MANAGER_SESSION_ID \"${AGENT_MANAGER_SESSION_ID}\"\n"
-	if err := os.WriteFile(path, []byte(original), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := Apply("crush", "/opt/agent-manager", t.TempDir(), "crush", map[string]string{"CRUSH_GLOBAL_CONFIG": config}, t.TempDir()); err != nil {
-		t.Fatal(err)
-	}
-	data, err := os.ReadFile(path)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if string(data) != original {
-		t.Fatalf("escaped executable path changed: %q", data)
-	}
-}
-
-func TestApplyCrushDoesNotContinueACommentIntoARegistration(t *testing.T) {
-	config := t.TempDir()
-	path := filepath.Join(config, "crushrc")
-	original := "# a comment ending in \\\nmcp add agent-manager --type stdio --command /opt/agent-manager --args mcp --env AGENT_MANAGER_SESSION_ID \"${AGENT_MANAGER_SESSION_ID}\"\n"
-	if err := os.WriteFile(path, []byte(original), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := Apply("crush", "/opt/agent-manager", t.TempDir(), "crush", map[string]string{"CRUSH_GLOBAL_CONFIG": config}, t.TempDir()); err != nil {
-		t.Fatal(err)
-	}
-	data, err := os.ReadFile(path)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if string(data) != original {
-		t.Fatalf("registration after a comment changed: %q", data)
-	}
-}
-
 func TestApplyCrushHandlesWhitespaceAroundManagedMarkers(t *testing.T) {
 	config := t.TempDir()
 	path := filepath.Join(config, "crushrc")
@@ -518,5 +369,123 @@ func TestCrushMCPBlockQuotesTheExecutableForBash(t *testing.T) {
 	}
 	if !strings.Contains(string(data), "--command '/opt/it'\"'\"'s/agent-manager'") {
 		t.Fatalf("crushrc = %q", data)
+	}
+}
+
+// applyCrushEntry writes entry as a directory's crushrc, applies the Crush
+// registration, and answers the refusal it met, empty for none. The file
+// must come through unchanged either way.
+func applyCrushEntry(t *testing.T, entry string) string {
+	t.Helper()
+	config := t.TempDir()
+	path := filepath.Join(config, "crushrc")
+	testenv.Must(t, os.WriteFile(path, []byte(entry), 0o600))
+	refused := ""
+	if _, err := Apply("crush", "/opt/agent-manager", t.TempDir(), "crush", map[string]string{"CRUSH_GLOBAL_CONFIG": config}, t.TempDir()); err != nil {
+		refused = err.Error()
+	}
+	data, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(data) != entry {
+		t.Fatalf("configuration changed: %q", data)
+	}
+	return refused
+}
+
+// The guard reads a manual registration by the start of its line, and
+// accepts it only in the form the manager writes. Bash reads a line by
+// rules a reader of this size cannot carry, and each attempt to read a
+// little more of them brought the next finding. A registration refused
+// costs the line it was written on: the launch installs the managed block
+// once that line is gone.
+func TestApplyCrushReadsAManualRegistrationByTheStartOfItsLine(t *testing.T) {
+	entry := `mcp add agent-manager --type stdio --command /opt/agent-manager --args mcp --env AGENT_MANAGER_SESSION_ID "${AGENT_MANAGER_SESSION_ID}"`
+	for _, tc := range []struct {
+		name, entry string
+		// refused is the words the refusal carries, empty for an accepted entry.
+		refused string
+	}{
+		{name: "the managed form", entry: entry + "\n"},
+		{name: "single-quoted name", entry: `mcp add 'agent-manager' --type stdio --command /opt/agent-manager --args mcp --env AGENT_MANAGER_SESSION_ID "${AGENT_MANAGER_SESSION_ID}"` + "\n"},
+		{name: "double-quoted name", entry: `mcp add "agent-manager" --type stdio --command /opt/agent-manager --args mcp --env AGENT_MANAGER_SESSION_ID "${AGENT_MANAGER_SESSION_ID}"` + "\n"},
+		{name: "quoted path with an apostrophe", entry: `mcp add agent-manager --type stdio --command '/opt/it'"'"'s/agent-manager' --args mcp --env AGENT_MANAGER_SESSION_ID "${AGENT_MANAGER_SESSION_ID}"` + "\n"},
+		{name: "quoted path with a space and a hash", entry: `mcp add agent-manager --type stdio --command '/opt/My #Tools/agent-manager' --args mcp --env AGENT_MANAGER_SESSION_ID "${AGENT_MANAGER_SESSION_ID}"` + "\n"},
+		{name: "separated by tabs", entry: "mcp\tadd\tagent-manager\t--type stdio --command /opt/agent-manager --args mcp --env AGENT_MANAGER_SESSION_ID \"${AGENT_MANAGER_SESSION_ID}\"\n"},
+		{name: "semicolon after the value", entry: entry + ";\n"},
+		{name: "another command after a semicolon", entry: entry + `; cache="$(printf ready)"` + "\n"},
+		{name: "after a comment ending in a backslash", entry: "# a comment ending in \\\n" + entry + "\n"},
+		{name: "continued after spaces", entry: "mcp add agent-manager \\\n  --type stdio --command /opt/agent-manager --args mcp \\\n  --env AGENT_MANAGER_SESSION_ID \"${AGENT_MANAGER_SESSION_ID}\"\n"},
+		{name: "wrapped after a quoted path", entry: "mcp add agent-manager --type stdio --command '/opt/My #Tools/agent-manager' \\\n  --args mcp --env AGENT_MANAGER_SESSION_ID \"${AGENT_MANAGER_SESSION_ID}\"\n"},
+		{name: "value split across lines", entry: `mcp add agent-manager --type stdio --command /opt/agent-manager --args mcp --env AGENT_MANAGER_SESSION_ID "${AGENT_MANA\` + "\n" + `GER_SESSION_ID}"` + "\n"},
+		{name: "without forwarding", entry: `mcp add agent-manager --type stdio --command /opt/agent-manager --args mcp` + "\n", refused: "AGENT_MANAGER_SESSION_ID"},
+		{name: "tabs without forwarding", entry: "mcp\tadd\tagent-manager\t--type stdio --command /opt/agent-manager --args mcp\n", refused: "AGENT_MANAGER_SESSION_ID"},
+		{name: "longer variable name", entry: `mcp add agent-manager --type stdio --command /opt/agent-manager --args mcp --env AGENT_MANAGER_SESSION_ID_OTHER "${AGENT_MANAGER_SESSION_ID}"` + "\n", refused: "AGENT_MANAGER_SESSION_ID"},
+		{name: "single-quoted value", entry: `mcp add agent-manager --type stdio --command /opt/agent-manager --args mcp --env AGENT_MANAGER_SESSION_ID '${AGENT_MANAGER_SESSION_ID}'` + "\n", refused: "AGENT_MANAGER_SESSION_ID"},
+		{name: "bare value", entry: `mcp add agent-manager --type stdio --command /opt/agent-manager --args mcp --env AGENT_MANAGER_SESSION_ID ${AGENT_MANAGER_SESSION_ID}` + "\n", refused: "AGENT_MANAGER_SESSION_ID"},
+		{name: "quoted flag and name", entry: `mcp add agent-manager --type stdio --command /opt/agent-manager --args mcp "--env" "AGENT_MANAGER_SESSION_ID" "${AGENT_MANAGER_SESSION_ID}"` + "\n", refused: "AGENT_MANAGER_SESSION_ID"},
+		{name: "extra argument after the value", entry: entry + " --timeout 5" + "\n", refused: "AGENT_MANAGER_SESSION_ID"},
+		{name: "trailing comment", entry: entry + " # added by hand" + "\n", refused: "AGENT_MANAGER_SESSION_ID"},
+		{name: "escaped space in the path", entry: `mcp add agent-manager --type stdio --command /opt/My\ #Tools/agent-manager --args mcp --env AGENT_MANAGER_SESSION_ID "${AGENT_MANAGER_SESSION_ID}"` + "\n", refused: "AGENT_MANAGER_SESSION_ID"},
+		{name: "forwarding inside a quoted args value", entry: `mcp add agent-manager --type stdio --command /opt/agent-manager --args 'mcp --env AGENT_MANAGER_SESSION_ID "${AGENT_MANAGER_SESSION_ID}" '` + "\n", refused: "AGENT_MANAGER_SESSION_ID"},
+		{name: "command through a substitution", entry: `mcp add agent-manager --type stdio --command "$(command -v agent-manager)" --args mcp --env AGENT_MANAGER_SESSION_ID "${AGENT_MANAGER_SESSION_ID}"` + "\n", refused: "AGENT_MANAGER_SESSION_ID"},
+		{name: "forwarding inside a command substitution", entry: `mcp add agent-manager --type stdio --command /opt/agent-manager --args mcp $(printf x '--env' AGENT_MANAGER_SESSION_ID "${AGENT_MANAGER_SESSION_ID}" unused)` + "\n", refused: "AGENT_MANAGER_SESSION_ID"},
+		{name: "continued without forwarding", entry: "mcp add agent-manager \\\n  --type stdio --command /opt/agent-manager --args mcp\n", refused: "AGENT_MANAGER_SESSION_ID"},
+		{name: "quoted name without forwarding", entry: `mcp add 'agent-manager' --type stdio --command /opt/agent-manager --args mcp` + "\n", refused: "AGENT_MANAGER_SESSION_ID"},
+		{name: "unterminated quoted value", entry: `mcp add agent-manager --type stdio --command /opt/agent-manager --args mcp --env AGENT_MANAGER_SESSION_ID "${AGENT_MANAGER_SESSION_ID}` + "\n", refused: "AGENT_MANAGER_SESSION_ID"},
+		{name: "forwarding inside a trailing comment", entry: `mcp add agent-manager --type stdio --command /opt/agent-manager --args mcp # --env AGENT_MANAGER_SESSION_ID "${AGENT_MANAGER_SESSION_ID}"` + "\n", refused: "AGENT_MANAGER_SESSION_ID"},
+		{name: "declared twice", entry: entry + "\n" + `mcp add "agent-manager" --type stdio --command /opt/agent-manager --args mcp --env AGENT_MANAGER_SESSION_ID "${AGENT_MANAGER_SESSION_ID}"` + "\n", refused: "multiple"},
+		{name: "flag glued by a continuation", entry: `mcp add agent-manager --type stdio --command /opt/agent-manager --args mcp\` + "\n" + `--env AGENT_MANAGER_SESSION_ID "${AGENT_MANAGER_SESSION_ID}"` + "\n", refused: "AGENT_MANAGER_SESSION_ID"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			refused := applyCrushEntry(t, tc.entry)
+			if !strings.Contains(refused, tc.refused) {
+				t.Fatalf("err = %q, want it to say %q", refused, tc.refused)
+			}
+			if tc.refused == "" && refused != "" {
+				t.Fatalf("a registration in the managed form was refused: %s", refused)
+			}
+		})
+	}
+}
+
+// applyCrushrc writes content as a directory's crushrc, applies the Crush
+// registration, and answers the file afterwards.
+func applyCrushrc(t *testing.T, content string) (string, error) {
+	t.Helper()
+	config := t.TempDir()
+	path := filepath.Join(config, "crushrc")
+	testenv.Must(t, os.WriteFile(path, []byte(content), 0o600))
+	if _, err := Apply("crush", "/opt/agent-manager", t.TempDir(), "crush", map[string]string{"CRUSH_GLOBAL_CONFIG": config}, t.TempDir()); err != nil {
+		return "", err
+	}
+	data, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return string(data), nil
+}
+
+// Text that mentions the declaration without being one declares nothing, so
+// the managed block is installed beside it, unchanged itself: a comment, a
+// declaration after a comment on the same line, and a line a continued
+// command takes as its arguments.
+func TestApplyCrushSeesNoDeclarationInComments(t *testing.T) {
+	entry := `mcp add agent-manager --type stdio --command /opt/agent-manager --args mcp --env AGENT_MANAGER_SESSION_ID "${AGENT_MANAGER_SESSION_ID}"`
+	for _, tc := range []struct{ name, content string }{
+		{"comment line", "# example; mcp add agent-manager --args mcp\n"},
+		{"comment after a separator", "FOO=1 ; # note; mcp add agent-manager --args mcp\n"},
+		{"arguments of a continued echo", "echo \"example\" \\\n" + entry + "\n"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			after, err := applyCrushrc(t, tc.content)
+			if err != nil {
+				t.Fatalf("a declaration inside a comment or a command's arguments was refused: %v", err)
+			}
+			if !strings.HasPrefix(after, tc.content) || !strings.Contains(after, "# Begin agent-manager MCP registration") {
+				t.Fatalf("managed block was not installed beside the text: %q", after)
+			}
+		})
 	}
 }
