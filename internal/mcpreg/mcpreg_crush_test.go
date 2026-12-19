@@ -138,6 +138,11 @@ func TestApplyCrushWritesThroughAConfigSymlink(t *testing.T) {
 	if err := os.WriteFile(target, nil, 0o640); err != nil {
 		t.Fatal(err)
 	}
+	originalInfo, err := os.Stat(target)
+	if err != nil {
+		t.Fatal(err)
+	}
+	originalMode := originalInfo.Mode().Perm()
 	path := filepath.Join(config, "crushrc")
 	if err := os.Symlink(target, path); err != nil {
 		t.Fatal(err)
@@ -164,8 +169,8 @@ func TestApplyCrushWritesThroughAConfigSymlink(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if info.Mode().Perm() != 0o640 {
-		t.Fatalf("target mode = %o", info.Mode().Perm())
+	if info.Mode().Perm() != originalMode {
+		t.Fatalf("target mode = %o want %o", info.Mode().Perm(), originalMode)
 	}
 }
 
