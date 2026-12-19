@@ -502,6 +502,30 @@ func TestTrackConversationStartWritesNothingForARefusedConversation(t *testing.T
 	}
 }
 
+// A launch that could not be wired leaves no status file, while hooks an
+// earlier launch installed still run. They report the conversation and
+// touch no file: an empty status path once locked a file named .lock into
+// the agent's directory.
+func TestTrackConversationWithoutAStatusFileReportsTheConversationOnly(t *testing.T) {
+	configDir, st := conversationStore(t)
+	testenv.Must(t, st.CreateSession(store.Session{ID: "abcd1234", Name: "crush", Tool: "crush", Cwd: t.TempDir(), Status: status.Idle}))
+	runningAs(t, "abcd1234", 0)
+	t.Setenv(hooks.EnvStatusFile, "")
+	t.Chdir(t.TempDir())
+	for _, tc := range []struct{ state, event string }{{status.Working, "start"}, {status.Finished, "end"}} {
+		args := []string{"--tool", "crush", "--key", "session_id", "--state", tc.state, "--state-event", tc.event}
+		if err := TrackConversation(configDir, args, strings.NewReader(`{"session_id":"conv-a"}`)); err != nil {
+			t.Fatalf("%s without a status file: %v", tc.event, err)
+		}
+	}
+	if got := storedConversation(t, st, "abcd1234"); got != "conv-a" {
+		t.Fatalf("row is on %q, want conv-a", got)
+	}
+	if _, err := os.Stat(".lock"); !os.IsNotExist(err) {
+		t.Fatalf("a report without a status file left .lock in the agent's directory: %v", err)
+	}
+}
+
 // hermesRow is a live Hermes row in a fresh HERMES_HOME, whose terminal is
 // /dev/ttys029.
 func hermesRow(t *testing.T) (*store.Store, *hooks.Manager, store.Session, string) {

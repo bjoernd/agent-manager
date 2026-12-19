@@ -54,6 +54,12 @@ func TrackConversation(configDir string, args []string, stdin io.Reader) error {
 	if err := set.Parse(args); err != nil || set.NArg() > 0 || *tool == "" || (*id == "") == (*key == "") || (*unless != "" && *key == "") || (*source != "" && *key == "") || (*state == "") != (*stateEvent == "") || (*stateEvent != "" && *stateEvent != "start" && *stateEvent != "end") {
 		return errors.New(trackConversationUsage)
 	}
+	// A launch that could not be wired leaves no status file. Hooks an
+	// earlier launch installed still report its conversation.
+	statusFile := os.Getenv(hooks.EnvStatusFile)
+	if *state != "" && statusFile == "" {
+		*state, *stateEvent = "", ""
+	}
 	var input []byte
 	if *key != "" {
 		// Read in full even when nothing is reported, so the hook runner
@@ -101,7 +107,7 @@ func TrackConversation(configDir string, args []string, stdin io.Reader) error {
 	if *state != "" {
 		ctx, cancel := context.WithTimeout(context.Background(), reportWait)
 		defer cancel()
-		unlock, err := atomicfile.Lock(ctx, os.Getenv(hooks.EnvStatusFile))
+		unlock, err := atomicfile.Lock(ctx, statusFile)
 		if err != nil {
 			return err
 		}
@@ -124,7 +130,7 @@ func TrackConversation(configDir string, args []string, stdin io.Reader) error {
 		if current.AgentSessionID != reported || store.LaunchStamp(current.AgentLaunchedAt) != launch {
 			return nil
 		}
-		return writeHookStatus(os.Getenv(hooks.EnvStatusFile), *state, reported, launch)
+		return writeHookStatus(statusFile, *state, reported, launch)
 	}
 	if err := reportConversation(st, row, *tool, reported, launch, reportWait); err != nil {
 		return err
@@ -139,7 +145,7 @@ func TrackConversation(configDir string, args []string, stdin io.Reader) error {
 	if current.AgentSessionID != reported || store.LaunchStamp(current.AgentLaunchedAt) != launch {
 		return nil
 	}
-	return writeHookStatus(os.Getenv(hooks.EnvStatusFile), *state, reported, launch)
+	return writeHookStatus(statusFile, *state, reported, launch)
 }
 
 // writeHookStatus leaves a lifecycle state for the poller with the

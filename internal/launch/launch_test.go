@@ -597,18 +597,35 @@ func TestCrushLaunchWithoutConversationTrackingWritesNoIdleStatus(t *testing.T) 
 	}
 }
 
-// heldCrushLock keeps another writer on crushrc's lock for the whole test
-// and points a Crush launch at that directory.
-func heldCrushLock(t *testing.T) {
+// heldCrushLock writes the crushrc an earlier launch fitted with its
+// reporting block, keeps another writer on its lock for the whole test, and
+// points a Crush launch at that directory. It answers the crushrc's path.
+func heldCrushLock(t *testing.T) string {
 	t.Helper()
 	bin := t.TempDir()
 	testenv.Must(t, os.WriteFile(filepath.Join(bin, "crush"), []byte("#!/bin/sh\nexec sleep 30\n"), 0o755))
 	t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
 	config := t.TempDir()
 	t.Setenv("CRUSH_GLOBAL_CONFIG", config)
-	unlock, err := atomicfile.Lock(context.Background(), filepath.Join(config, "crushrc"))
+	crushrc := filepath.Join(config, "crushrc")
+	testenv.Must(t, os.WriteFile(crushrc, []byte("# Begin agent-manager conversation reporting\nhook add SessionStart --name agent-manager --command old\n# End agent-manager conversation reporting\n"), 0o600))
+	unlock, err := atomicfile.Lock(context.Background(), crushrc)
 	testenv.Must(t, err)
 	t.Cleanup(func() { testenv.Must(t, unlock()) })
+	return crushrc
+}
+
+// The block an earlier launch installed outlives a launch that could not be
+// wired: the held lock kept the manager from touching it.
+func assertEarlierBlockUntouched(t *testing.T, crushrc string) {
+	t.Helper()
+	data, err := os.ReadFile(crushrc)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(data) != "# Begin agent-manager conversation reporting\nhook add SessionStart --name agent-manager --command old\n# End agent-manager conversation reporting\n" {
+		t.Fatalf("the reporting block an earlier launch installed was changed: %q", data)
+	}
 }
 
 // A lock another writer holds for the whole registration starts the session
@@ -618,7 +635,7 @@ func TestCrushLaunchStartsWithoutToolsWhileTheLockIsHeld(t *testing.T) {
 	if runtime.GOOS == "windows" {
 		t.Skip("fake crush executable is a shell script")
 	}
-	heldCrushLock(t)
+	crushrc := heldCrushLock(t)
 	savedRegistration, savedWait := mcpreg.RegistrationTimeout, sessionreport.LockWait
 	mcpreg.RegistrationTimeout, sessionreport.LockWait = 300*time.Millisecond, 300*time.Millisecond
 	t.Cleanup(func() { mcpreg.RegistrationTimeout, sessionreport.LockWait = savedRegistration, savedWait })
@@ -644,6 +661,7 @@ func TestCrushLaunchStartsWithoutToolsWhileTheLockIsHeld(t *testing.T) {
 	if waited := time.Since(started); waited > 2*time.Second {
 		t.Fatalf("the launch waited %s on the lock", waited)
 	}
+	assertEarlierBlockUntouched(t, crushrc)
 }
 
 // With the tools off only the hooks wait on the lock, and a held one starts
@@ -652,7 +670,7 @@ func TestCrushLaunchStartsUnwiredWhileOnlyTheHooksLockIsHeld(t *testing.T) {
 	if runtime.GOOS == "windows" {
 		t.Skip("fake crush executable is a shell script")
 	}
-	heldCrushLock(t)
+	crushrc := heldCrushLock(t)
 	saved := sessionreport.LockWait
 	sessionreport.LockWait = 300 * time.Millisecond
 	t.Cleanup(func() { sessionreport.LockWait = saved })
@@ -672,6 +690,7 @@ func TestCrushLaunchStartsUnwiredWhileOnlyTheHooksLockIsHeld(t *testing.T) {
 	if _, err := os.Stat(manager.StatusFile("abcd1234")); !os.IsNotExist(err) {
 		t.Fatalf("an unwired launch wrote a status line: %v", err)
 	}
+	assertEarlierBlockUntouched(t, crushrc)
 }
 
 func TestMuseLaunchAndRevive(t *testing.T) {
