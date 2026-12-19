@@ -575,8 +575,8 @@ func applyCrushEntry(t *testing.T, entry string) string {
 	return refused
 }
 
-// The forwarding check reads a registration the way Bash does. The managed
-// entry is its control.
+// The forwarding check reads a registration the way Bash does, and refuses
+// one it cannot read. The managed entry is its control.
 func TestApplyCrushReadsAManualRegistrationAsBashDoes(t *testing.T) {
 	prefix := `mcp add agent-manager --type stdio --command /opt/agent-manager --args mcp `
 	forwards := ` --env AGENT_MANAGER_SESSION_ID "${AGENT_MANAGER_SESSION_ID}"`
@@ -603,6 +603,13 @@ func TestApplyCrushReadsAManualRegistrationAsBashDoes(t *testing.T) {
 		// server as data.
 		{name: "forwarding inside a quoted args value", entry: `mcp add agent-manager --type stdio --command /opt/agent-manager --args 'mcp --env AGENT_MANAGER_SESSION_ID "${AGENT_MANAGER_SESSION_ID}" '` + "\n", refused: true},
 		{name: "forwarding inside a quoted command value", entry: `mcp add agent-manager --type stdio --command "/opt/agent-manager --env AGENT_MANAGER_SESSION_ID ${AGENT_MANAGER_SESSION_ID}" --args mcp` + "\n", refused: true},
+		// A command substitution's words cannot be read without running it,
+		// so an entry with one is refused whatever else it says.
+		{name: "forwarding inside a command substitution", entry: prefix + `$(printf x '--env' AGENT_MANAGER_SESSION_ID "${AGENT_MANAGER_SESSION_ID}" unused)` + "\n", refused: true},
+		{name: "command through a substitution", entry: `mcp add agent-manager --type stdio --command "$(command -v agent-manager)" --args mcp` + forwards + "\n", refused: true},
+		// Inside single quotes a backslash-newline is kept, so the flag is
+		// split and is no flag.
+		{name: "backslash-newline inside single quotes", entry: prefix + `'--e\` + "\n" + `nv' AGENT_MANAGER_SESSION_ID "${AGENT_MANAGER_SESSION_ID}"` + "\n", refused: true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			refused := applyCrushEntry(t, tc.entry)

@@ -35,6 +35,9 @@ func validateCrushManualEntries(data []byte) error {
 	start, _, err := crushMCPBlock.Range(string(data))
 	managed := err == nil && start >= 0
 	for _, entry := range entries {
+		if crushRead(entry, 0).substitutes {
+			return errors.New("the agent-manager MCP entry runs a command substitution, so whether it forwards AGENT_MANAGER_SESSION_ID cannot be read; replace it with the managed block")
+		}
 		if !crushForwardsSession(entry) {
 			return errors.New("the agent-manager MCP entry must forward AGENT_MANAGER_SESSION_ID; replace it with the managed block")
 		}
@@ -45,38 +48,84 @@ func validateCrushManualEntries(data []byte) error {
 	return nil
 }
 
-// crushWithoutComment cuts an unquoted comment off a line. It reads quotes
-// the way crushWords does, so the two never part a line differently.
-func crushWithoutComment(line string) string {
-	var quote byte
+// crushReading is how a line of crushrc stands once it has been read the
+// way Bash reads it.
+type crushReading struct {
+	// quote is the quote the line ends inside, 0 for none.
+	quote byte
+	// comment is where an unquoted comment starts, -1 for none.
+	comment int
+	// continuation is the backslash that joins the line to the next, -1 for none.
+	continuation int
+	// substitutes says whether the line runs a command substitution.
+	substitutes bool
+}
+
+// crushRead reads line as Bash does, starting inside quote. Nothing past an
+// unquoted comment is read.
+func crushRead(line string, quote byte) crushReading {
+	reading := crushReading{comment: -1, continuation: -1}
+	last, lastQuote, escapedLast := -1, byte(0), false
+	reading.quote = crushWalk(line, quote, func(i int, c byte, escaped bool, quoted byte) bool {
+		switch {
+		case crushStartsComment(line, i, c, escaped, quoted):
+			reading.comment = i
+			return false
+		case !escaped && (c == '`' || c == '$' && i+1 < len(line) && line[i+1] == '('):
+			reading.substitutes = reading.substitutes || quoted != '\''
+		}
+		last, lastQuote, escapedLast = i, quoted, escaped
+		return true
+	})
+	if last >= 0 && !escapedLast && lastQuote != '\'' && line[last] == '\\' {
+		reading.continuation = last
+	}
+	return reading
+}
+
+// crushStartsComment says whether the byte at line[i] opens a comment: an
+// unescaped # outside quotes that no escaped whitespace precedes.
+func crushStartsComment(line string, i int, c byte, escaped bool, quoted byte) bool {
+	if c != '#' || escaped || quoted != 0 {
+		return false
+	}
+	if i == 0 {
+		return true
+	}
+	if line[i-1] != ' ' && line[i-1] != '\t' {
+		return false
+	}
+	slashes := 0
+	for j := i - 2; j >= 0 && line[j] == '\\'; j-- {
+		slashes++
+	}
+	return slashes%2 == 0
+}
+
+// crushWalk hands visit each byte of line that Bash reads as part of the
+// command, starting inside quote: the byte, whether a backslash escaped it,
+// and the quote the line is in after it, 0 for none. Inside single quotes
+// every byte is itself; outside them a backslash escapes the next. It stops
+// at a byte visit refuses and answers the quote it stopped inside.
+func crushWalk(line string, quote byte, visit func(i int, c byte, escaped bool, quoted byte) bool) byte {
 	for i := 0; i < len(line); i++ {
-		switch line[i] {
-		case '\\':
-			if quote != '\'' {
-				i++
-			}
-		case '\'', '"':
-			switch quote {
-			case 0:
-				quote = line[i]
-			case line[i]:
+		c, escaped := line[i], false
+		switch {
+		case c == '\\' && i+1 < len(line) && quote != '\'':
+			i++
+			c, escaped = line[i], true
+		case quote != 0:
+			if c == quote {
 				quote = 0
 			}
-		case '#':
-			boundary := i == 0 || line[i-1] == ' ' || line[i-1] == '\t'
-			if boundary && i > 0 {
-				slashes := 0
-				for j := i - 2; j >= 0 && line[j] == '\\'; j-- {
-					slashes++
-				}
-				boundary = slashes%2 == 0
-			}
-			if quote == 0 && boundary {
-				return line[:i]
-			}
+		case c == '\'' || c == '"':
+			quote = c
+		}
+		if !visit(i, c, escaped, quote) {
+			break
 		}
 	}
-	return line
+	return quote
 }
 
 // crushForwardsSession says whether an entry hands the server its session id
@@ -85,7 +134,7 @@ func crushWithoutComment(line string) string {
 // their quotes come off; the value is read as written, since quotes decide
 // whether its reference expands.
 func crushForwardsSession(entry string) bool {
-	words := crushWords(crushWithoutComment(entry))
+	words := crushWords(entry)
 	for i := 0; i+2 < len(words); i++ {
 		if crushLiteral(words[i]) == "--env" && crushLiteral(words[i+1]) == hooks.EnvSessionID && crushSessionValue.MatchString(words[i+2]) {
 			return true
@@ -95,47 +144,35 @@ func crushForwardsSession(entry string) bool {
 }
 
 // crushWords splits a line into the words Bash hands its command, up to the
-// first command separator. Whitespace outside quotes ends a word, and each
-// word keeps the quotes it was written with. Inside single quotes every
-// byte is itself, a backslash included.
+// first comment or command separator. Whitespace outside quotes ends a word,
+// and each word keeps the quotes it was written with.
 func crushWords(line string) []string {
 	var words []string
 	var word strings.Builder
-	var quote byte
 	flush := func() {
 		if word.Len() > 0 {
 			words = append(words, word.String())
 			word.Reset()
 		}
 	}
-	for i := 0; i < len(line); i++ {
-		c := line[i]
+	crushWalk(line, 0, func(i int, c byte, escaped bool, quoted byte) bool {
 		switch {
-		case quote == '\'':
-			word.WriteByte(c)
-			if c == '\'' {
-				quote = 0
-			}
-		case c == '\\' && i+1 < len(line):
-			word.WriteString(line[i : i+2])
-			i++
-		case quote != 0:
-			word.WriteByte(c)
-			if c == '"' {
-				quote = 0
-			}
-		case c == '\'' || c == '"':
-			quote = c
+		case crushStartsComment(line, i, c, escaped, quoted):
+			return false
+		case escaped:
+			word.WriteString(line[i-1 : i+1])
+		case quoted != 0 || c == '\'' || c == '"':
 			word.WriteByte(c)
 		case c == ' ' || c == '\t' || c == '\r' || c == '\n':
 			flush()
 		case c == ';' || c == '|' || c == '&':
 			flush()
-			return words
+			return false
 		default:
 			word.WriteByte(c)
 		}
-	}
+		return true
+	})
 	flush()
 	return words
 }
@@ -196,20 +233,23 @@ func crushManualEntries(data []byte) []string {
 	return entries
 }
 
-// crushLogicalLines joins the lines Bash continues with a backslash. Bash
-// removes that backslash and its newline outright, inside a word too, and
-// the next line's leading whitespace still separates words.
+// crushLogicalLines joins the lines Bash continues with a backslash, which
+// it removes with its newline outright, inside a word too, while the next
+// line's leading whitespace still separates words. Inside single quotes a
+// backslash-newline stays, so there the line ends.
 func crushLogicalLines(data []byte) []string {
 	var lines []string
+	var quote byte
 	continuing := false
-	for _, line := range strings.Split(string(data), "\n") {
-		trimmed := strings.TrimSpace(line)
+	for _, raw := range strings.Split(string(data), "\n") {
+		line := strings.TrimRight(raw, "\r")
+		reading := crushRead(line, quote)
 		if continuing {
-			lines[len(lines)-1] = strings.TrimSuffix(lines[len(lines)-1], "\\") + strings.TrimRight(line, " \t\r")
+			lines[len(lines)-1] = strings.TrimSuffix(lines[len(lines)-1], "\\") + strings.TrimRight(line, " \t")
 		} else {
-			lines = append(lines, trimmed)
+			lines = append(lines, strings.TrimSpace(line))
 		}
-		continuing = !strings.HasPrefix(trimmed, "#") && strings.HasSuffix(trimmed, "\\")
+		quote, continuing = reading.quote, reading.continuation >= 0
 	}
 	return lines
 }
