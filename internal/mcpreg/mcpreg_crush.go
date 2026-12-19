@@ -30,7 +30,7 @@ var (
 	// crushForwardedRegistration is the entry the manager writes, up to the
 	// session id it forwards. The path is plain, or quoted the way the
 	// manager quotes it.
-	crushForwardedRegistration = regexp.MustCompile(`^mcp[\t ]+add[\t ]+(?:agent-manager|'agent-manager'|"agent-manager")[\t ]+--type[\t ]+stdio[\t ]+--command[\t ]+([\w@%+=:,./~-]+|'[^']*(?:'"'"'[^']*)*')[\t ]+--args[\t ]+mcp[\t ]+--env[\t ]+AGENT_MANAGER_SESSION_ID[\t ]+"\$\{AGENT_MANAGER_SESSION_ID\}"`)
+	crushForwardedRegistration = regexp.MustCompile(`^mcp[\t ]+add[\t ]+(?:agent-manager|'agent-manager'|"agent-manager")[\t ]+--type[\t ]+stdio[\t ]+--command[\t ]+([\w@%+=:,./~-]+|'[^']*(?:'"'"'[^']*)*')[\t ]+--args[\t ]+mcp[\t ]+--env[\t ]+AGENT_MANAGER_SESSION_ID[\t ]+"\$\{AGENT_MANAGER_SESSION_ID:-\}"`)
 )
 
 // Crush reads MCP declarations from Bash configuration. The managed block
@@ -128,7 +128,11 @@ func crushrcWithServer(data []byte, exe string) ([]byte, error) {
 	return []byte(text + block + "\n"), nil
 }
 
+// crushMCPEntry is the registration the manager writes. The session id
+// falls back to empty: crush started by hand has no launch to export it,
+// and under a set -u in the user's own crushrc a bare reference would
+// stop the file there and keep crush from starting.
 func crushMCPEntry(exe string) string {
 	return "mcp add agent-manager --type stdio --command " + crushrc.ShellQuote(exe) +
-		" --args mcp --env " + hooks.EnvSessionID + " \"${" + hooks.EnvSessionID + "}\""
+		" --args mcp --env " + hooks.EnvSessionID + " \"${" + hooks.EnvSessionID + ":-}\""
 }
