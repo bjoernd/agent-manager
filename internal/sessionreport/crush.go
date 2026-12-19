@@ -32,7 +32,7 @@ func crushrcWithReporting(data []byte, command string) ([]byte, error) {
 	}
 	block := crushReportBlock.Begin() + "\n" +
 		"hook add SessionStart --name agent-manager --command " + crushrc.ShellQuote(command+" --state idle --state-event start") + "\n" +
-		"hook add SessionEnd --name agent-manager --command " + crushrc.ShellQuote("rm -f \"$AGENT_MANAGER_STATUS_FILE\"") + "\n" +
+		"hook add SessionEnd --name agent-manager --command " + crushrc.ShellQuote("rm -f \"${AGENT_MANAGER_STATUS_FILE}\"") + "\n" +
 		"hook add TurnStart --name agent-manager --command " + crushrc.ShellQuote(command+" --state working --state-event start") + "\n" +
 		"hook add TurnEnd --name agent-manager --command " + crushrc.ShellQuote(command+" --state finished --state-event end") + "\n" +
 		"hook add StopFailure --name agent-manager --command " + crushrc.ShellQuote(command+" --state errored --state-event end") + "\n" +

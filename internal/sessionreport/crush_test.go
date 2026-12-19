@@ -76,7 +76,7 @@ func TestApplyCrushWritesConversationHooks(t *testing.T) {
 			t.Errorf("crushrc lacks %q: %q", want, data)
 		}
 	}
-	if !strings.Contains(string(data), "hook add SessionEnd --name agent-manager --command 'rm -f \"$AGENT_MANAGER_STATUS_FILE\"'") {
+	if !strings.Contains(string(data), "hook add SessionEnd --name agent-manager --command 'rm -f \"${AGENT_MANAGER_STATUS_FILE}\"'") {
 		t.Fatalf("crushrc lacks SessionEnd cleanup: %q", data)
 	}
 	if !strings.Contains(string(data), "# Begin agent-manager conversation reporting") {
