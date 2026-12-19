@@ -54,6 +54,12 @@ func TrackConversation(configDir string, args []string, stdin io.Reader) error {
 	if err := set.Parse(args); err != nil || set.NArg() > 0 || *tool == "" || (*id == "") == (*key == "") || (*unless != "" && *key == "") || (*source != "" && *key == "") || (*state == "") != (*stateEvent == "") || (*stateEvent != "" && *stateEvent != "start" && *stateEvent != "end") {
 		return errors.New(trackConversationUsage)
 	}
+	// A launch that could not be wired leaves no status file. Hooks an
+	// earlier launch installed still report its conversation.
+	statusFile := os.Getenv(hooks.EnvStatusFile)
+	if *state != "" && statusFile == "" {
+		*state, *stateEvent = "", ""
+	}
 	var input []byte
 	if *key != "" {
 		// Read in full even when nothing is reported, so the hook runner
@@ -98,15 +104,6 @@ func TrackConversation(configDir string, args []string, stdin io.Reader) error {
 		return err
 	}
 	defer st.Close()
-	if *state != "" {
-		ctx, cancel := context.WithTimeout(context.Background(), reportWait)
-		defer cancel()
-		unlock, err := atomicfile.Lock(ctx, os.Getenv(hooks.EnvStatusFile))
-		if err != nil {
-			return err
-		}
-		defer func() { _ = unlock() }()
-	}
 	if !launched {
 		if err := st.OwnConversation(row, *tool, reported); err != nil {
 			return err
@@ -116,23 +113,42 @@ func TrackConversation(configDir string, args []string, stdin io.Reader) error {
 			return err
 		}
 	}
-	if *stateEvent == "end" {
-		current, err := st.Get(row)
-		if err != nil {
+	if *stateEvent != "end" {
+		if err := reportConversation(st, row, *tool, reported, launch, reportWait); err != nil {
 			return err
 		}
-		if current.AgentSessionID != reported {
+		if *state == "" {
 			return nil
 		}
-		return atomicfile.WriteFile(os.Getenv(hooks.EnvStatusFile), []byte(*state+" "+reported), 0o644)
 	}
-	if err := reportConversation(st, row, *tool, reported, launch, reportWait); err != nil {
+	// The lock spans the row's check and the write, so a completion and the
+	// start of the next turn cannot interleave. Adoption comes first: a
+	// status lock another hook holds for the whole wait then costs the
+	// status alone, and the next event finds the row on the conversation.
+	ctx, cancel := context.WithTimeout(context.Background(), reportWait)
+	defer cancel()
+	unlock, err := atomicfile.Lock(ctx, statusFile)
+	if err != nil {
 		return err
 	}
-	if *state == "" {
+	defer func() { _ = unlock() }()
+	current, err := st.Get(row)
+	if err != nil {
+		return err
+	}
+	if current.AgentSessionID != reported || store.LaunchStamp(current.AgentLaunchedAt) != launch {
 		return nil
 	}
-	return atomicfile.WriteFile(os.Getenv(hooks.EnvStatusFile), []byte(*state+" "+reported), 0o644)
+	return writeHookStatus(statusFile, *state, reported, launch)
+}
+
+// writeHookStatus leaves a lifecycle state for the poller with the
+// conversation and the launch it speaks for. A row switches conversations
+// within a launch, and a revive hands its conversation to a new launch, so
+// the state alone would let an old turn's end, or the outgoing launch's last
+// report, stand for the row.
+func writeHookStatus(path, state, conversation string, launch int64) error {
+	return atomicfile.WriteFile(path, []byte(state+" "+conversation+" "+strconv.FormatInt(launch, 10)), 0o644)
 }
 
 // reportedByLaunchedAgent asks whether reporter, the process that ran this

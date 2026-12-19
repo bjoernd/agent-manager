@@ -113,7 +113,10 @@ func TestTrackConversationEndReturnsARowLookupFailure(t *testing.T) {
 	}
 }
 
-func TestTrackConversationLockTimeoutWritesNoStatus(t *testing.T) {
+// A status lock another hook holds for the whole wait keeps the status from
+// being written, but not the conversation from being adopted: the next
+// event of that conversation must find the row on it.
+func TestTrackConversationLockTimeoutWritesNoStatusButReportsTheConversation(t *testing.T) {
 	configDir, st := conversationStore(t)
 	testenv.Must(t, st.CreateSession(store.Session{ID: "abcd1234", Name: "crush", Tool: "crush", Cwd: t.TempDir(), Status: status.Idle}))
 	runningAs(t, "abcd1234", 0)
@@ -128,6 +131,9 @@ func TestTrackConversationLockTimeoutWritesNoStatus(t *testing.T) {
 	}
 	if _, err := os.Stat(statusFile); !os.IsNotExist(err) {
 		t.Fatalf("lock timeout wrote a status file: %v", err)
+	}
+	if got := storedConversation(t, st, "abcd1234"); got != "conv-a" {
+		t.Fatalf("row is on %q after a lock timeout, want conv-a: adoption was lost with the status", got)
 	}
 }
 
@@ -166,7 +172,7 @@ func TestTrackConversationWritesStateOnlyForCurrentConversation(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if string(data) != status.Working+" conv-b" {
+	if string(data) != status.Working+" conv-b 0" {
 		t.Fatalf("an old turn's completion changed status to %q", data)
 	}
 	testenv.Must(t, TrackConversation(configDir, []string{"--tool", "crush", "--key", "session_id", "--state", status.Finished, "--state-event", "end"}, strings.NewReader(`{"session_id":"conv-b"}`)))
@@ -174,13 +180,13 @@ func TestTrackConversationWritesStateOnlyForCurrentConversation(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if string(data) != status.Finished+" conv-b" {
+	if string(data) != status.Finished+" conv-b 0" {
 		t.Fatalf("current turn's completion = %q want finished", data)
 	}
 	t.Logf("status file %s: %q", statusFile, data)
 	report, ok := hooks.NewManager(filepath.Dir(filepath.Dir(statusFile))).Read("abcd1234")
-	if !ok || report.State != status.Finished || report.ConversationID != "conv-b" {
-		t.Fatalf("hooks.Read = %+v, %v, want finished conv-b", report, ok)
+	if !ok || report.State != status.Finished || report.ConversationID != "conv-b" || report.Launch == nil || *report.Launch != 0 {
+		t.Fatalf("hooks.Read = %+v, %v, want finished conv-b from launch 0", report, ok)
 	}
 }
 
@@ -213,8 +219,8 @@ func TestTrackConversationCompletionCannotReAdoptOldConversation(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if string(data) != status.Working+" conv-b" {
-			t.Fatalf("status = %q want %q", data, status.Working+" conv-b")
+		if string(data) != status.Working+" conv-b 0" {
+			t.Fatalf("status = %q want %q", data, status.Working+" conv-b 0")
 		}
 	}
 }
@@ -436,6 +442,93 @@ func TestTrackConversationFromALaunchARevivedReplacedChangesNothing(t *testing.T
 	}
 	if got := storedConversation(t, st, "abcd1234"); got != "before" {
 		t.Fatalf("row is on %q, want before", got)
+	}
+}
+
+// The status file is the row's, and a revive hands the row to a new launch
+// while the outgoing launch's reporter may still be running. That launch's
+// report changes no status, whichever event it carries.
+func TestTrackConversationFromAReplacedLaunchWritesNoStatus(t *testing.T) {
+	configDir, st := conversationStore(t)
+	testenv.Must(t, st.CreateSession(store.Session{ID: "abcd1234", Name: "crush", Tool: "crush", Cwd: t.TempDir(), Status: status.Idle, AgentSessionID: "conv-a"}))
+	runningAs(t, "abcd1234", 0)
+	statusFile := filepath.Join(t.TempDir(), "hooks", "abcd1234.status")
+	t.Setenv(hooks.EnvStatusFile, statusFile)
+	testenv.Must(t, os.MkdirAll(filepath.Dir(statusFile), 0o755))
+	testenv.Must(t, os.WriteFile(statusFile, []byte(status.Idle), 0o644))
+	testenv.Must(t, st.SetAgentLaunchedAt("abcd1234", time.Now()))
+	for _, tc := range []struct{ state, event string }{
+		{status.Working, "start"},
+		{status.Finished, "end"},
+	} {
+		args := []string{"--tool", "crush", "--key", "session_id", "--state", tc.state, "--state-event", tc.event}
+		if err := TrackConversation(configDir, args, strings.NewReader(`{"session_id":"conv-a"}`)); err != nil {
+			t.Fatalf("%s from a replaced launch: %v", tc.event, err)
+		}
+		data, err := os.ReadFile(statusFile)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if string(data) != status.Idle {
+			t.Fatalf("a replaced launch's %s wrote %q", tc.event, data)
+		}
+	}
+}
+
+// A start report the store refuses, because another row now holds the
+// conversation this row released, changes no status either: the row is on
+// another conversation, and the line for that one must stand.
+func TestTrackConversationStartWritesNothingForARefusedConversation(t *testing.T) {
+	configDir, st := conversationStore(t)
+	for _, id := range []string{"abcd1234", "other999"} {
+		testenv.Must(t, st.CreateSession(store.Session{ID: id, Name: id, Tool: "crush", Cwd: t.TempDir(), Status: status.Idle}))
+	}
+	// This row held conv-a and let go of it to the other row.
+	runningAs(t, "abcd1234", 0)
+	testenv.Must(t, TrackConversation(configDir, []string{"--tool", "crush", "--id", "conv-a"}, strings.NewReader("")))
+	runningAs(t, "other999", 0)
+	testenv.Must(t, TrackConversation(configDir, []string{"--tool", "crush", "--id", "conv-a"}, strings.NewReader("")))
+	// It moved on to conv-b within the same launch.
+	runningAs(t, "abcd1234", 0)
+	statusFile := filepath.Join(t.TempDir(), "hooks", "abcd1234.status")
+	t.Setenv(hooks.EnvStatusFile, statusFile)
+	testenv.Must(t, os.MkdirAll(filepath.Dir(statusFile), 0o755))
+	testenv.Must(t, TrackConversation(configDir, []string{"--tool", "crush", "--id", "conv-b", "--state", status.Working, "--state-event", "start"}, strings.NewReader("")))
+	if got := storedConversation(t, st, "abcd1234"); got != "conv-b" {
+		t.Fatalf("row is on %q, want conv-b", got)
+	}
+	// Its CLI naming the released conversation again is refused by the store.
+	testenv.Must(t, TrackConversation(configDir, []string{"--tool", "crush", "--id", "conv-a", "--state", status.Finished, "--state-event", "start"}, strings.NewReader("")))
+	data, err := os.ReadFile(statusFile)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(data) != status.Working+" conv-b 0" {
+		t.Fatalf("a refused conversation's start wrote %q", data)
+	}
+}
+
+// A launch that could not be wired leaves no status file, while hooks an
+// earlier launch installed still run. They report the conversation and
+// touch no file: an empty status path once locked a file named .lock into
+// the agent's directory.
+func TestTrackConversationWithoutAStatusFileReportsTheConversationOnly(t *testing.T) {
+	configDir, st := conversationStore(t)
+	testenv.Must(t, st.CreateSession(store.Session{ID: "abcd1234", Name: "crush", Tool: "crush", Cwd: t.TempDir(), Status: status.Idle}))
+	runningAs(t, "abcd1234", 0)
+	t.Setenv(hooks.EnvStatusFile, "")
+	t.Chdir(t.TempDir())
+	for _, tc := range []struct{ state, event string }{{status.Working, "start"}, {status.Finished, "end"}} {
+		args := []string{"--tool", "crush", "--key", "session_id", "--state", tc.state, "--state-event", tc.event}
+		if err := TrackConversation(configDir, args, strings.NewReader(`{"session_id":"conv-a"}`)); err != nil {
+			t.Fatalf("%s without a status file: %v", tc.event, err)
+		}
+	}
+	if got := storedConversation(t, st, "abcd1234"); got != "conv-a" {
+		t.Fatalf("row is on %q, want conv-a", got)
+	}
+	if _, err := os.Stat(".lock"); !os.IsNotExist(err) {
+		t.Fatalf("a report without a status file left .lock in the agent's directory: %v", err)
 	}
 }
 
