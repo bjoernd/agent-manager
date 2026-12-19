@@ -13,14 +13,15 @@ import (
 var crushMCPBlock = crushrc.Block{Name: "agent-manager MCP registration"}
 
 // A manual registration is read by the start of its line, and accepted
-// only in the form the manager writes it. Bash reads a line by rules a
-// reader of this size cannot carry, and each attempt to read a little more
-// of them took an entry that forwards nothing for one that does, or
-// refused one that forwards. What the guard does not read is Crush's to
-// settle: a later declaration wins, and the managed block is the file's
-// last, so only a declaration written below it, or in a crushrc of the
-// project's own, replaces it. A registration refused costs the line it was
-// written on.
+// only in the form the manager writes it, alone on its line: what follows
+// it there is not read, and a declaration there would be the one Crush
+// keeps. Bash reads a line by rules a reader of this size cannot carry,
+// and each attempt to read a little more of them took an entry that
+// forwards nothing for one that does, or refused one that forwards. What
+// the guard does not read is Crush's to settle: a later declaration wins,
+// and the managed block is the file's last, so only a declaration written
+// below it, or in a crushrc of the project's own, replaces it. A
+// registration refused costs the line it was written on.
 var (
 	// crushManualDeclaration finds a line that begins a declaration of the
 	// server, so that one written in another form is refused rather than
@@ -54,33 +55,18 @@ func validateCrushManualEntries(data []byte) error {
 		return err
 	}
 	for _, entry := range entries {
-		forwards, declaredAgain := crushForwardsSession(entry)
-		if !forwards {
+		forwarded := crushForwardedRegistration.FindStringIndex(entry)
+		if forwarded == nil {
 			return errors.New("the agent-manager MCP entry must forward AGENT_MANAGER_SESSION_ID as the managed block does; replace it with the managed block")
 		}
-		if declaredAgain {
-			return errors.New("multiple agent-manager MCP entries found; keep only one")
+		if strings.TrimSpace(entry[forwarded[1]:]) != "" {
+			return errors.New("the agent-manager MCP entry must be written as the managed block writes it, on a line of its own; replace it with the managed block")
 		}
 		if start >= 0 {
 			return errors.New("a manual agent-manager MCP entry coexists with the managed block; remove one declaration")
 		}
 	}
 	return nil
-}
-
-// crushForwardsSession says whether an entry is the registration the
-// manager writes, and whether another declaration of the server follows
-// it after a command separator, which is a second entry.
-func crushForwardsSession(entry string) (forwards, declaredAgain bool) {
-	forwarded := crushForwardedRegistration.FindStringIndex(entry)
-	if forwarded == nil {
-		return false, false
-	}
-	rest := strings.TrimLeft(entry[forwarded[1]:], " \t")
-	if rest != "" && !strings.ContainsRune(";|&", rune(rest[0])) {
-		return false, false
-	}
-	return true, rest != "" && crushManualDeclaration.MatchString(strings.TrimLeft(rest, ";|& \t"))
 }
 
 func crushManualEntries(data []byte) []string {
