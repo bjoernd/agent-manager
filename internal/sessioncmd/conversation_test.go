@@ -469,6 +469,39 @@ func TestTrackConversationFromAReplacedLaunchWritesNoStatus(t *testing.T) {
 	}
 }
 
+// A start report the store refuses, because another row now holds the
+// conversation this row released, changes no status either: the row is on
+// another conversation, and the line for that one must stand.
+func TestTrackConversationStartWritesNothingForARefusedConversation(t *testing.T) {
+	configDir, st := conversationStore(t)
+	for _, id := range []string{"abcd1234", "other999"} {
+		testenv.Must(t, st.CreateSession(store.Session{ID: id, Name: id, Tool: "crush", Cwd: t.TempDir(), Status: status.Idle}))
+	}
+	// This row held conv-a and let go of it to the other row.
+	runningAs(t, "abcd1234", 0)
+	testenv.Must(t, TrackConversation(configDir, []string{"--tool", "crush", "--id", "conv-a"}, strings.NewReader("")))
+	runningAs(t, "other999", 0)
+	testenv.Must(t, TrackConversation(configDir, []string{"--tool", "crush", "--id", "conv-a"}, strings.NewReader("")))
+	// It moved on to conv-b within the same launch.
+	runningAs(t, "abcd1234", 0)
+	statusFile := filepath.Join(t.TempDir(), "hooks", "abcd1234.status")
+	t.Setenv(hooks.EnvStatusFile, statusFile)
+	testenv.Must(t, os.MkdirAll(filepath.Dir(statusFile), 0o755))
+	testenv.Must(t, TrackConversation(configDir, []string{"--tool", "crush", "--id", "conv-b", "--state", status.Working, "--state-event", "start"}, strings.NewReader("")))
+	if got := storedConversation(t, st, "abcd1234"); got != "conv-b" {
+		t.Fatalf("row is on %q, want conv-b", got)
+	}
+	// Its CLI naming the released conversation again is refused by the store.
+	testenv.Must(t, TrackConversation(configDir, []string{"--tool", "crush", "--id", "conv-a", "--state", status.Finished, "--state-event", "start"}, strings.NewReader("")))
+	data, err := os.ReadFile(statusFile)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(data) != status.Working+" conv-b 0" {
+		t.Fatalf("a refused conversation's start wrote %q", data)
+	}
+}
+
 // hermesRow is a live Hermes row in a fresh HERMES_HOME, whose terminal is
 // /dev/ttys029.
 func hermesRow(t *testing.T) (*store.Store, *hooks.Manager, store.Session, string) {

@@ -136,7 +136,7 @@ func TrackConversation(configDir string, args []string, stdin io.Reader) error {
 	if err != nil {
 		return err
 	}
-	if store.LaunchStamp(current.AgentLaunchedAt) != launch {
+	if current.AgentSessionID != reported || store.LaunchStamp(current.AgentLaunchedAt) != launch {
 		return nil
 	}
 	return writeHookStatus(os.Getenv(hooks.EnvStatusFile), *state, reported, launch)
