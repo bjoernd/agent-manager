@@ -189,7 +189,7 @@ hook add PostToolUse --name other --command other
 		t.Fatal(err)
 	}
 	text := string(data)
-	if !strings.Contains(text, "export CRUSH_TEST_KEEP=yes") || !strings.Contains(text, "hook add PostToolUse --name other --command other") {
+	if !strings.Contains(text, "export CRUSH_TEST_KEEP=yes\n") || !strings.Contains(text, "\nhook add PostToolUse --name other --command other\n") {
 		t.Fatalf("unrelated configuration changed: %q", text)
 	}
 	if strings.Contains(text, "--command old") || strings.Count(text, "hook add SessionStart --name agent-manager") != 1 {
@@ -230,25 +230,58 @@ func TestCrushConfigWritesDoNotDropEitherBlock(t *testing.T) {
 	}
 }
 
-func TestApplyCrushRefusesBrokenReportingMarkers(t *testing.T) {
+// A marker quoted inside another line is the user's text, an example in a
+// comment, not an edge of the managed block.
+func TestApplyCrushLeavesMarkerTextInsideOtherLinesAlone(t *testing.T) {
 	cwd := t.TempDir()
 	config := t.TempDir()
 	path := filepath.Join(config, "crushrc")
-	original := "# Begin agent-manager conversation reporting\nhook add SessionStart --name agent-manager --command old\n"
+	original := "# Example: # Begin agent-manager conversation reporting\nexport CRUSH_TEST_KEEP=yes\n# Example: # End agent-manager conversation reporting\n"
 	if err := os.WriteFile(path, []byte(original), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	target := Target{Exe: "/opt/bin/agent-manager", Cwd: cwd}
-	_, err := Apply("crush", target, "crush", map[string]string{"CRUSH_GLOBAL_CONFIG": config})
-	if err == nil || !strings.Contains(err.Error(), "conversation reporting") {
-		t.Fatalf("err = %v", err)
+	env := map[string]string{"CRUSH_GLOBAL_CONFIG": config}
+	if _, err := Apply("crush", target, "crush", env); err != nil {
+		t.Fatal(err)
 	}
-	data, readErr := os.ReadFile(path)
-	if readErr != nil {
-		t.Fatal(readErr)
+	data, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
 	}
-	if string(data) != original {
-		t.Fatalf("broken configuration changed: %q", data)
+	text := string(data)
+	if !strings.HasPrefix(text, original) {
+		t.Fatalf("unrelated configuration changed: %q", text)
+	}
+	block := text[len(original):]
+	if !strings.HasPrefix(block, "# Begin agent-manager conversation reporting\n") || !strings.HasSuffix(block, "# End agent-manager conversation reporting\n") {
+		t.Fatalf("managed block = %q, want one appended after the user's lines", block)
+	}
+}
+
+func TestApplyCrushRefusesBrokenReportingMarkers(t *testing.T) {
+	for _, original := range []string{
+		"# Begin agent-manager conversation reporting\nhook add SessionStart --name agent-manager --command old\n",
+		"# Example: # Begin agent-manager conversation reporting\n# End agent-manager conversation reporting\n",
+	} {
+		cwd := t.TempDir()
+		config := t.TempDir()
+		path := filepath.Join(config, "crushrc")
+		if err := os.WriteFile(path, []byte(original), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		target := Target{Exe: "/opt/bin/agent-manager", Cwd: cwd}
+		_, err := Apply("crush", target, "crush", map[string]string{"CRUSH_GLOBAL_CONFIG": config})
+		if err == nil || !strings.Contains(err.Error(), "conversation reporting") {
+			t.Fatalf("%q: err = %v", original, err)
+		}
+		data, readErr := os.ReadFile(path)
+		if readErr != nil {
+			t.Fatal(readErr)
+		}
+		if string(data) != original {
+			t.Fatalf("%q: broken configuration changed: %q", original, data)
+		}
 	}
 }
 
