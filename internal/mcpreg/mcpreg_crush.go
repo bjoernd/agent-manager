@@ -18,14 +18,15 @@ var crushMCPBlock = crushrc.Block{Name: "agent-manager MCP registration"}
 // for one that does. A registration refused costs the line it was written
 // on: the launch installs the managed block once that line is gone.
 var (
-	// crushManualDeclaration finds a line that declares the server, however
-	// it goes on, so that one written in another form is refused rather than
-	// left beside the managed block.
-	crushManualDeclaration = regexp.MustCompile(`^mcp +add +(?:agent-manager|'agent-manager'|"agent-manager")(?:$|[\s;|&])`)
+	// crushManualDeclaration finds each declaration of the server in a line,
+	// also one that follows a command separator, so that a second entry on
+	// the same line is counted and one written in another form is refused
+	// rather than left beside the managed block.
+	crushManualDeclaration = regexp.MustCompile(`(?:^|[;|&])[\t ]*mcp[\t ]+add[\t ]+(?:agent-manager|'agent-manager'|"agent-manager")(?:$|[\s;|&])`)
 	// crushForwardedRegistration is the entry the manager writes, up to the
 	// session id it forwards. The path is plain, or quoted the way the
 	// manager quotes it.
-	crushForwardedRegistration = regexp.MustCompile(`^mcp +add +(?:agent-manager|'agent-manager'|"agent-manager") +--type +stdio +--command +([\w@%+=:,./~-]+|'[^']*(?:'"'"'[^']*)*') +--args +mcp +--env +AGENT_MANAGER_SESSION_ID +"\$\{AGENT_MANAGER_SESSION_ID\}"`)
+	crushForwardedRegistration = regexp.MustCompile(`^mcp[\t ]+add[\t ]+(?:agent-manager|'agent-manager'|"agent-manager")[\t ]+--type[\t ]+stdio[\t ]+--command[\t ]+([\w@%+=:,./~-]+|'[^']*(?:'"'"'[^']*)*')[\t ]+--args[\t ]+mcp[\t ]+--env[\t ]+AGENT_MANAGER_SESSION_ID[\t ]+"\$\{AGENT_MANAGER_SESSION_ID\}"`)
 )
 
 // Crush reads MCP declarations from Bash configuration. The managed block
@@ -84,8 +85,13 @@ func crushManualEntries(data []byte) []string {
 			managed = false
 			continue
 		}
-		if !managed && crushManualDeclaration.MatchString(line) {
-			entries = append(entries, line)
+		if managed {
+			continue
+		}
+		// An entry runs from its first word, so that the grammar reads it
+		// whether the line starts with it or a separator does.
+		for _, declaration := range crushManualDeclaration.FindAllStringIndex(line, -1) {
+			entries = append(entries, line[declaration[0]+strings.Index(line[declaration[0]:], "mcp"):])
 		}
 	}
 	return entries
@@ -93,7 +99,11 @@ func crushManualEntries(data []byte) []string {
 
 // crushLogicalLines joins the lines a trailing backslash continues, as Bash
 // removes that backslash and its newline. The next line keeps its leading
-// whitespace, which still separates words. A comment continues nothing.
+// whitespace, which still separates words. A line is joined only when
+// nothing on it can change what its last backslash means: an odd run of
+// backslashes, and no quote, comment or substitution character, since
+// inside any of those the same backslash stays. A line left unjoined can
+// only cost a refusal, while one wrongly joined hides the next line.
 func crushLogicalLines(data []byte) []string {
 	var lines []string
 	continuing := false
@@ -104,9 +114,16 @@ func crushLogicalLines(data []byte) []string {
 		} else {
 			lines = append(lines, strings.TrimSpace(line))
 		}
-		continuing = !strings.HasPrefix(strings.TrimSpace(line), "#") && strings.HasSuffix(line, "\\")
+		continuing = crushContinues(lines[len(lines)-1])
 	}
 	return lines
+}
+
+func crushContinues(line string) bool {
+	if strings.ContainsAny(line, "'\"`#$") {
+		return false
+	}
+	return (len(line)-len(strings.TrimRight(line, "\\")))%2 == 1
 }
 
 func crushrcWithServer(data []byte, exe string) ([]byte, error) {
