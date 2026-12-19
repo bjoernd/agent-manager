@@ -54,8 +54,12 @@ func validateCrushManualEntries(data []byte) error {
 		return err
 	}
 	for _, entry := range entries {
-		if !crushForwardsSession(entry) {
+		forwards, declaredAgain := crushForwardsSession(entry)
+		if !forwards {
 			return errors.New("the agent-manager MCP entry must forward AGENT_MANAGER_SESSION_ID as the managed block does; replace it with the managed block")
+		}
+		if declaredAgain {
+			return errors.New("multiple agent-manager MCP entries found; keep only one")
 		}
 		if start >= 0 {
 			return errors.New("a manual agent-manager MCP entry coexists with the managed block; remove one declaration")
@@ -65,15 +69,18 @@ func validateCrushManualEntries(data []byte) error {
 }
 
 // crushForwardsSession says whether an entry is the registration the
-// manager writes, ended by the line or a command separator. What follows a
-// separator is another command.
-func crushForwardsSession(entry string) bool {
+// manager writes, and whether another declaration of the server follows
+// it after a command separator, which is a second entry.
+func crushForwardsSession(entry string) (forwards, declaredAgain bool) {
 	forwarded := crushForwardedRegistration.FindStringIndex(entry)
 	if forwarded == nil {
-		return false
+		return false, false
 	}
 	rest := strings.TrimLeft(entry[forwarded[1]:], " \t")
-	return rest == "" || strings.ContainsRune(";|&", rune(rest[0]))
+	if rest != "" && !strings.ContainsRune(";|&", rune(rest[0])) {
+		return false, false
+	}
+	return true, rest != "" && crushManualDeclaration.MatchString(strings.TrimLeft(rest[1:], " \t"))
 }
 
 func crushManualEntries(data []byte) []string {
@@ -96,19 +103,22 @@ func crushManualEntries(data []byte) []string {
 }
 
 // crushLogicalLines joins the lines a trailing backslash continues, as Bash
-// removes that backslash and its newline. The next line keeps its leading
-// whitespace, which still separates words. A comment continues nothing.
+// removes that backslash and its newline. Only the line's last byte
+// continues it: one a space follows escapes that space instead. The next
+// line keeps its leading whitespace, which still separates words. A comment
+// continues nothing, and a marker line is never folded into another.
 func crushLogicalLines(data []byte) []string {
 	var lines []string
 	continuing := false
 	for _, raw := range strings.Split(string(data), "\n") {
 		line := strings.TrimRight(raw, "\r")
-		if continuing {
+		marker := crushMCPBlock.IsBegin(line) || crushMCPBlock.IsEnd(line)
+		if continuing && !marker {
 			lines[len(lines)-1] = strings.TrimSuffix(lines[len(lines)-1], "\\") + strings.TrimRight(line, " \t")
 		} else {
 			lines = append(lines, strings.TrimSpace(line))
 		}
-		continuing = !strings.HasPrefix(lines[len(lines)-1], "#") && strings.HasSuffix(lines[len(lines)-1], "\\")
+		continuing = !strings.HasPrefix(strings.TrimSpace(line), "#") && strings.HasSuffix(line, "\\")
 	}
 	return lines
 }
