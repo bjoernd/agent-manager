@@ -286,7 +286,17 @@ func TestReadWhitelist(t *testing.T) {
 		t.Fatalf("trailing newline should trim to working, got %q, %v", got.State, ok)
 	}
 
-	for _, invalid := range []string{"garbage", "", "dead"} {
+	// A conversation is read only with the launch it speaks for. Anything
+	// else after the state, such as the background agent a waiting names,
+	// is left to the state.
+	for content, state := range map[string]string{"finished conv-a": status.Finished, "waiting agent-7": status.Waiting} {
+		writeStatus(content)
+		if got, ok := manager.Read("x"); !ok || got.State != state || got.ConversationID != "" || got.Launch != nil {
+			t.Fatalf("Read(%q) = %+v, %v; want %s with no conversation", content, got, ok, state)
+		}
+	}
+
+	for _, invalid := range []string{"garbage", "", "dead", "finished conv-a extra"} {
 		writeStatus(invalid)
 		if got, ok := manager.Read("x"); ok {
 			t.Fatalf("Read(%q) accepted %q, want rejection", invalid, got.State)
@@ -295,6 +305,32 @@ func TestReadWhitelist(t *testing.T) {
 
 	if _, ok := manager.Read("no-such-session"); ok {
 		t.Fatal("missing file should not read ok")
+	}
+}
+
+// A hook report names the launch that wrote it, so a reader can tell a
+// replaced launch's line from the row's own.
+func TestReadNamesTheLaunchOfAReport(t *testing.T) {
+	manager := NewManager(t.TempDir())
+	if err := os.MkdirAll(filepath.Dir(manager.StatusFile("x")), 0o755); err != nil {
+		t.Fatalf("mkdir: %v", err)
+	}
+	writeStatus := func(content string) {
+		t.Helper()
+		if err := os.WriteFile(manager.StatusFile("x"), []byte(content), 0o644); err != nil {
+			t.Fatalf("write status: %v", err)
+		}
+	}
+	writeStatus("finished conv-a 42\n")
+	got, ok := manager.Read("x")
+	if !ok || got.State != status.Finished || got.ConversationID != "conv-a" || got.Launch == nil || *got.Launch != 42 {
+		t.Fatalf("Read = %+v, %v; want finished conv-a from launch 42", got, ok)
+	}
+	for _, unstamped := range []string{"finished conv-a", "idle"} {
+		writeStatus(unstamped)
+		if got, ok := manager.Read("x"); !ok || got.Launch != nil {
+			t.Fatalf("Read(%q) = %+v, %v; want no launch named", unstamped, got, ok)
+		}
 	}
 }
 

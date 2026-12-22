@@ -4,6 +4,7 @@ import (
 	"context"
 	"os"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -329,5 +330,73 @@ func assertSessionAtRest(t *testing.T, m *harness, id string) {
 		return inboxDeliverable(got.Status)
 	}) {
 		t.Fatalf("session stayed %s after a blocked prompt", got.Status)
+	}
+}
+
+// A revive resumes the same conversation under a new launch, and the
+// outgoing launch's reporter can still write after it. The inbox takes a
+// change on the session's hooks as its send's answer, and a report stamped
+// for another launch or another conversation is not one: the send waits
+// for the row's own.
+func TestASubmitIsToldOnlyByTheRowsOwnReport(t *testing.T) {
+	m := buildModel(t)
+	m.poller.statusSources["claude"] = hooks.StatusSourceClaude
+	sess := store.Session{ID: uuid.NewString()[:8], Name: "worker", Tool: "claude", AgentSessionID: "conv-b", AgentLaunchedAt: time.Now()}
+	testenv.Must(t, m.store.CreateSession(sess))
+	current := strconv.FormatInt(store.LaunchStamp(sess.AgentLaunchedAt), 10)
+	await := func() (hooks.Report, bool) {
+		ctx, cancel := context.WithTimeout(context.Background(), 200*time.Millisecond)
+		defer cancel()
+		return m.poller.awaitSubmitReport(ctx, sess, hooks.Report{})
+	}
+	for _, stale := range []struct{ name, line string }{
+		{"the launch the row replaced", "working conv-b " + strconv.FormatInt(store.LaunchStamp(sess.AgentLaunchedAt)-1, 10)},
+		{"another conversation", "finished conv-a " + current},
+	} {
+		writeHookStatus(t, m, sess.ID, stale.line)
+		if got, reported := await(); reported {
+			t.Errorf("a report from %s answered the send: %+v", stale.name, got)
+		}
+	}
+	writeHookStatus(t, m, sess.ID, "working conv-b "+current)
+	if got, reported := await(); !reported || got.State != status.Working {
+		t.Errorf("the row's own report did not answer the send: %+v, %v", got, reported)
+	}
+}
+
+// A submitted message waits for a turn the hooks report. A report stamped
+// for another launch or another conversation reports none of it, so a
+// session that comes to rest retires the message as unsubmitted, and the
+// row's own turn delivers it.
+func TestASubmittedMessageSettlesOnlyOnTheRowsOwnReport(t *testing.T) {
+	launchedAt := time.Now()
+	current := strconv.FormatInt(store.LaunchStamp(launchedAt), 10)
+	replaced := strconv.FormatInt(store.LaunchStamp(launchedAt)-1, 10)
+	for _, tc := range []struct{ name, report, want string }{
+		{"the launch the row replaced", "working conv-b " + replaced, "unsubmitted"},
+		{"another conversation", "finished conv-a " + current, "unsubmitted"},
+		{"the row's own turn", "working conv-b " + current, "delivered"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			m := buildModel(t)
+			m.poller.statusSources["claude"] = hooks.StatusSourceClaude
+			sess := store.Session{ID: uuid.NewString()[:8], Name: "worker", Tool: "claude", Cwd: t.TempDir(), AgentSessionID: "conv-b", AgentLaunchedAt: launchedAt}
+			testenv.Must(t, m.store.CreateSession(sess))
+			sender := senderSession(t, m)
+			id := sendFrom(t, m, sender, sess.ID, "rebase on main")
+			if claimed, err := m.store.ClaimMessage(id, time.Now()); err != nil || !claimed {
+				t.Fatalf("ClaimMessage: %v, %v", claimed, err)
+			}
+			testenv.Must(t, m.store.MarkSubmitted(id, time.Now()))
+			writeHookStatus(t, m, sess.ID, tc.report)
+
+			delivered, err := m.poller.maybeDeliverInbox(sess, "", status.Idle, true)
+			if delivered || (err != nil) != (tc.want == "unsubmitted") {
+				t.Fatalf("settling returned %v, %v", delivered, err)
+			}
+			if state := messageStatus(t, m, sender, id); state.State != tc.want {
+				t.Fatalf("the message reads %q, want %s", sessioncmd.FormatMessageState(state), tc.want)
+			}
+		})
 	}
 }

@@ -256,7 +256,7 @@ func (p *Runner) submitBaseline(sess store.Session) (hooks.Report, bool, error) 
 // without hooks has to go on.
 func (p *Runner) awaitSubmitReport(ctx context.Context, sess store.Session, before hooks.Report) (hooks.Report, bool) {
 	for {
-		if report, ok := p.submitReport(sess); ok && (report.State != before.State || !report.At.Equal(before.At)) {
+		if report, ok := p.submitReport(sess); ok && (report.State != before.State || !report.At.Equal(before.At)) && p.reportAnswers(sess, report) {
 			return report, true
 		}
 		select {
@@ -265,6 +265,16 @@ func (p *Runner) awaitSubmitReport(ctx context.Context, sess store.Session, befo
 		case <-time.After(submitReportPoll):
 		}
 	}
+}
+
+// reportAnswers says whether a report on the session's hooks may stand for
+// the session in the inbox. One stamped for another conversation or launch
+// was written by a reporter the row has moved on from, and one whose row
+// cannot be read proves nothing either: neither answers, and a send left
+// without an answer falls to its composer.
+func (p *Runner) reportAnswers(sess store.Session, report hooks.Report) bool {
+	speaks, err := p.reportSpeaksFor(sess, report)
+	return err == nil && speaks
 }
 
 // submitReportPoll is how often a send rereads the hooks for its submit.
@@ -277,7 +287,7 @@ const submitReportPoll = 25 * time.Millisecond
 // back into the composer, so a session that comes to rest without such an
 // event reported no turn on it.
 func (p *Runner) settleSubmit(sess store.Session, msg store.InboxMessage, derived string, agentAlive bool) error {
-	if report, ok := p.submitReport(sess); ok && report.TurnStarted() {
+	if report, ok := p.submitReport(sess); ok && report.TurnStarted() && p.reportAnswers(sess, report) {
 		if err := ignoreDeletedSession(p.store.SetLastPrompt(sess.ID, msg.Body)); err != nil {
 			return err
 		}
