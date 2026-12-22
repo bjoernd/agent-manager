@@ -706,6 +706,46 @@ rules = [
   { state = "working", pattern = "(?m)^›[ \\t]+Kiro is working · [^\\n]*(?:\\n(?:[^›\\n][^\\n]*)?)*\\z" },
 ]
 
+[tools.crush]
+command = "crush"
+# Nerd Fonts has no Crush mark; the heart is the one its logo draws
+icon = "\U000F02D1"
+minimum_version = "1.0.0"
+session_report = "crush"
+status_source = "claude-hooks"
+resume_by_id_command = "crush --session {id}"
+revive_command = "crush --continue"
+# Interactive Crush takes no positional startup prompt or model flags. Submit
+# the first prompt after its composer appears; model choice stays in ctrl+l.
+prompt_mode = "send"
+mcp = "crush"
+default_status = "idle"
+activity_cutoff = "(?m)^\\s*(?:>|⏸|!|#) "
+# the hint uses the theme's muted RGB pen and loses color under NO_COLOR, so
+# the wording tells an empty prompt from a draft; a wide sidebar sits 60+ cols
+# to the right, while bang-mode and compaction hints stay occupied to hold delivery
+input_placeholder = "^(?:Ready(?:!|\\.\\.\\.|\\?| for instructions)|Working!|Working\\.\\.\\.|Brrrrr\\.\\.\\.|Prrrrrrrr\\.\\.\\.|Processing\\.\\.\\.|Thinking\\.\\.\\.|Let's plan|Go crazy|Sysadmin mode!)(?:\\s{50,}.*)?$"
+turn_end = "^\\s*◇ .+ in [\\dhms. ]+ • "
+chrome_line = "^\\s*◇ .+ in [\\dhms. ]+ • .*$"
+user_echo = "^ │ (.+)$"
+# a dialog is a box drawn over the transcript, directly above or across
+# the newest turn's end line; a border closes it above and below
+dialog_box = "(?m)[╭╰][^\n]*?─{8,}[╮╯]"
+rules = [
+  { state = "waiting", pattern = "(?m)^[^\\n]*│ Permission Required\\b[^\\n]*│[^\\n]*\\n(?:[^\\n]*\\n){1,3}?[^\\n]*│ Tool \\S+[^\\n]*│" },
+  { state = "waiting", pattern = "(?m)^(?:│[ \\t]|[ \\t]*)enter (?:confirm|copy & open|open(?: in browser| browser)?|submit(?: code)?|accept|toggle|create|save(?: & continue)?|finish|next) • esc (?:exit|cancel)\\b" },
+  { state = "waiting", pattern = "(?m)^\\s*▲ [A-Z]+\\s+enter switch • d set default • esc close\\b" },
+  { state = "waiting", pattern = "(?m)^\\s*▼ [A-Z]+\\s+\\[ prev tab\\b" },
+  { state = "waiting", pattern = "(?m)^ enter (?:finish|close)[ \\t]*$" },
+  { state = "waiting", pattern = "(?m)^ enter confirm • ↑/↓ choose[ \\t]*$" },
+  # the keyboard sits on the attachment chips: enter previews the chosen one
+  { state = "waiting", pattern = "(?m)^\\s*▼ [A-Z]+\\s+←/→ choose • enter preview • \\S+ remove • esc back to typing" },
+  # A notification can cover the whole help line; the spinner stays above it.
+  # While a tool runs and nothing streams, the turn's timer stands in for the
+  # scramble.
+  { state = "working", pattern = "(?m)^[ \\t]*(?:(?:▌ )?[^\\s│▌]{10,}\\s+[A-Z][a-z]+(?: \\d+[smh])+|Running(?: \\d+[smh])+\\.\\.\\.)(?:\\s{2,}.*)?$" },
+]
+
 [tools.copilot]
 command = "copilot"
 icon = "\uEC1E"
