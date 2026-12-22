@@ -1,0 +1,32 @@
+
+   Charm™ CRUSH ╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱ ~/t/a/w/fix • 5% • ctrl+d open
+
+     - **Watch for index breakers.** Wrapping the column in a function (`WHERE LOWER(email) =
+     ...`), leading wildcards (`LIKE '%smith'`) and implicit type conversions all stop the
+     planner fr╭────────────────────────────────────────────────────────────────────╮atches it.
+     - **Verify│ Sessions ╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱ │ables, and
+     check the │                                                                    │
+     - **Review│ > Enter session name                                               │
+     `pg_stat_u│                                                                    │
+               │ 1000 Word Database Indexing Explanation             8 seconds ago  │
+     ## Summary│                                                                    │
+               │                                                                    │
+     An index t│                                                                    │eads. It
+     does this │                                                                    │database
+     can find r│                                                                    │ based on
+     the querie│                                                                    │d use
+     covering i│                                                                    │at every
+     index adds│                                                                    │
+     EOF       │                                                                    │
+               │                                                                    │
+    WARN  Permi│                                                                    │
+               │                                                                    │
+   ◇ GLM-5.4 vi│                                                                    │────────────
+               │                                                                    │
+               │ enter open • esc exit • ↑/↓ choose • ctrl+r rename • ctrl+x delete │
+   > Ready...  ╰────────────────────────────────────────────────────────────────────╯
+ :::
+ :::
+
+  ▼ NORMAL   tab focus chat • shift+tab mode • / or ctrl+p commands • ctrl+l models …
+

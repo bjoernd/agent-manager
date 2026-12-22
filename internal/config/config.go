@@ -75,13 +75,13 @@ type Tool struct {
 	// MCP picks how the agent-manager MCP server is registered into this
 	// tool's sessions: "claude", "codex", "opencode", "grok", "gemini",
 	// "hermes", "command-code", "muse", "antigravity", "cursor", "kiro",
-	// "copilot" or "none".
+	// "copilot", "crush" or "none".
 	// Empty uses the tool's config key when it names a known style.
 	MCP string `toml:"mcp"`
 	// SessionReport names how the manager learns each conversation the
 	// running agent switches to, so revive resumes the one it was on: the
 	// agent reports it ("claude", "pi", "omp", "opencode", "command-code",
-	// "codex", "gemini", "copilot"), or the manager reads it from what the CLI keeps
+	// "codex", "gemini", "copilot", "crush"), or the manager reads it from what the CLI keeps
 	// ("muse", "grok", "antigravity", "hermes"). "none" keeps the id
 	// captured at launch.
 	SessionReport  string `toml:"session_report"`
@@ -150,6 +150,10 @@ type Tool struct {
 	// so the question sits under the input marker rather than above it. Its
 	// first group is what a quote of the session's last reply shows.
 	DialogQuestion string `toml:"dialog_question"`
+	// DialogBox matches both borders of a dialog box the tool draws over
+	// its transcript. While one is on screen the rules read the box's rows
+	// first, wherever the box sits relative to the newest turn's end.
+	DialogBox string `toml:"dialog_box"`
 	// BusyFooter is a line the tool draws under its activity cutoff only
 	// while a turn runs, so it reads as working on its own. A working rule
 	// that matches without it belongs to a turn that died before printing
