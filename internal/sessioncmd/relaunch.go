@@ -132,7 +132,13 @@ func RelaunchInPane(driver *tmux.Driver, st *store.Store, hookManager *hooks.Man
 	if err != nil {
 		return store.Session{}, "", err
 	}
-	command, env, warning, err := launch.Environment(hookManager, sess.Tool, tool, base, sess.ID, sess.Cwd, launchedAt, profile)
+	// The tool starts wherever the surviving shell sits now, which a cd may
+	// have moved: configuration read relative to that directory lands there.
+	cwd, err := driver.PaneCurrentPath(sess.ID)
+	if err != nil {
+		return store.Session{}, "", err
+	}
+	command, env, warning, err := launch.Environment(hookManager, sess.Tool, tool, base, sess.ID, cwd, launchedAt, profile, sess.SpawnedBy)
 	if err != nil {
 		return store.Session{}, "", err
 	}

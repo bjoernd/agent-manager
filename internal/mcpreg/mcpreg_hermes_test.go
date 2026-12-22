@@ -19,7 +19,7 @@ import (
 func TestApplyHermesSkipsWhenMarkerMatches(t *testing.T) {
 	dir := t.TempDir()
 	testenv.Must(t, os.WriteFile(filepath.Join(dir, "mcp-hermes-registered"), []byte("/opt/bin/agent-manager"), 0o644))
-	command, err := Apply("hermes", "/opt/bin/agent-manager", dir, "hermes --cli", map[string]string{})
+	command, err := Apply("hermes", "/opt/bin/agent-manager", dir, "hermes --cli", map[string]string{}, t.TempDir())
 	testenv.Must(t, err)
 	if command != "hermes --cli" {
 		t.Fatalf("command = %q", command)
@@ -83,7 +83,7 @@ exit 1
 	t.Setenv("FAKE_HERMES_EXE", exe)
 	t.Setenv(hooks.EnvSessionID, "parent-session")
 
-	command, err := Apply("hermes", exe, dir, "hermes --cli", map[string]string{})
+	command, err := Apply("hermes", exe, dir, "hermes --cli", map[string]string{}, t.TempDir())
 	testenv.Must(t, err)
 	if command != "hermes --cli" {
 		t.Fatalf("command = %q", command)
@@ -125,7 +125,7 @@ exit 0
 	testenv.Must(t, os.WriteFile(filepath.Join(bin, "hermes"), []byte(script), 0o755))
 	t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
 
-	_, err := Apply("hermes", "/opt/bin/agent-manager", t.TempDir(), "hermes --cli", map[string]string{})
+	_, err := Apply("hermes", "/opt/bin/agent-manager", t.TempDir(), "hermes --cli", map[string]string{}, t.TempDir())
 	var unavailable HermesMCPUnavailableError
 	if !errors.As(err, &unavailable) {
 		t.Fatalf("err = %v, want HermesMCPUnavailableError", err)

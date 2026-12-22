@@ -188,3 +188,47 @@ func testConfigTool(t *testing.T, name string) config.Tool {
 	testenv.Must(t, err)
 	return cfg.Tools[name]
 }
+
+// A revive starts the tool in the shell the pane kept, and that shell may
+// have changed directory since the session launched. Configuration read
+// relative to the session's directory must land where the tool now starts.
+func TestRelaunchInPaneWritesRelativeConfigurationUnderThePaneDirectory(t *testing.T) {
+	testenv.SkipPOSIXShell(t)
+	h := newSessionHarness(t)
+	launched := t.TempDir()
+	created, err := h.sessions.Create("", CreateSessionOptions{Name: "mover", Tool: "echoer", Directory: launched})
+	if err != nil {
+		t.Fatalf("Create: %v", err)
+	}
+	waitForAgentGone(t, h.driver, created.ID)
+	moved, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatalf("resolve moved dir: %v", err)
+	}
+	testenv.Must(t, h.driver.SendKeys(created.ID, "cd "+moved, "Enter"))
+	deadline := time.Now().Add(10 * time.Second)
+	for {
+		if path, err := h.driver.PaneCurrentPath(created.ID); err == nil && path == moved {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("the pane never moved to %s", moved)
+		}
+		time.Sleep(50 * time.Millisecond)
+	}
+	t.Setenv("CRUSH_GLOBAL_CONFIG", "config")
+	tool := testConfigTool(t, "echoer")
+	tool.MCP = "crush"
+	if _, _, err := RelaunchInPane(h.driver, h.store, hooks.NewManager(t.TempDir()), nil, created.ID, tool, "", resumeOverride{}); err != nil {
+		t.Fatalf("RelaunchInPane: %v", err)
+	}
+	for name, path := range map[string]string{
+		"the pane's directory":        filepath.Join(moved, "config", "crushrc"),
+		"the session's old directory": filepath.Join(launched, "config", "crushrc"),
+	} {
+		_, statErr := os.Stat(path)
+		if written := statErr == nil; written != (name == "the pane's directory") {
+			t.Errorf("crushrc under %s: written %v", name, written)
+		}
+	}
+}

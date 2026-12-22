@@ -15,7 +15,7 @@ import (
 func TestApplyCopilotWritesConfigAndFlag(t *testing.T) {
 	dir := t.TempDir()
 	env := map[string]string{}
-	command, err := Apply("copilot", "/opt/bin/agent-manager", dir, "copilot", env)
+	command, err := Apply("copilot", "/opt/bin/agent-manager", dir, "copilot", env, t.TempDir())
 	testenv.Must(t, err)
 	path := filepath.Join(dir, "mcp-copilot.json")
 	if want := "copilot --additional-mcp-config " + tmux.ShellQuote("@"+path); command != want {
@@ -41,7 +41,7 @@ func TestApplyCopilotWritesConfigAndFlag(t *testing.T) {
 func TestApplyCopilotFailsWhenTheConfigCannotBeWritten(t *testing.T) {
 	blocker := filepath.Join(t.TempDir(), "file")
 	testenv.Must(t, os.WriteFile(blocker, nil, 0o644))
-	command, err := Apply("copilot", "/opt/bin/agent-manager", filepath.Join(blocker, "hooks"), "copilot", map[string]string{})
+	command, err := Apply("copilot", "/opt/bin/agent-manager", filepath.Join(blocker, "hooks"), "copilot", map[string]string{}, t.TempDir())
 	if err == nil || strings.Contains(command, "--additional-mcp-config") {
 		t.Fatalf("Apply = %q, %v; want an error and no flag", command, err)
 	}
