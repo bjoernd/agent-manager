@@ -1,0 +1,40 @@
+
+  ╱╱╱╱╱╱  Charm™                   v1.1.0 ╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱
+  ╱╱╱╱╱╱ ▄▀▀▀▀▀▀▀ █▀▀▀▄ █   █ ▄▀▀▀▀ █   █ ╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱
+  ╱╱╱╱╱╱ █        █▀▀▀▄ █   █ ▀▀▀▀█ █▀▀▀█ ╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱
+  ╱╱╱╱╱╱  ▀▀▀▀▀▀▀ ▀   ▀  ▀▀▀  ▀▀▀▀  ▀   ▀ ╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱
+
+  /tmp/amval/work/wide
+
+  ◇ GLM-5.4 via Z.AI
+    Reasoning Max                  ╭────────────────────────────────────────────────────────────────────╮
+                                   │ Commands ╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱ │
+  LSPs                           MC│                                                                    │
+                                   │ > Type to filter                                                   │
+  None                           ● │                                                                    │
+                                   │ New Session                                               ctrl+n  ┃│
+                                   │ Sessions                                                  ctrl+s  ┃│
+                                   │ Switch Model                                              ctrl+l  ┃│
+                                   │ Select Reasoning Effort                                           ┃│
+                                   │ Toggle MCPs                                                       ┃│
+                                   │ Toggle Skills                                                     ┃│
+                                   │ Terminals                                                         ┃│
+                                   │ Notification Style                                                ┃│
+                                   │ Switch Mode                                                alt+m  ┃│
+                                   │ Toggle Yolo Mode                                          ctrl+y  ┃│
+                                   │ Toggle Sysadmin Mode                                              ││
+                                   │ Toggle Help                                               ctrl+g  ││
+                                   │ Initialize Project                                                ││
+                                   │ Enable Background Color                                           ││
+                                   │                                                                    │
+                                   │ enter confirm • esc exit • ↑/↓ choose                              │
+                                   ╰────────────────────────────────────────────────────────────────────╯
+
+
+
+   > Ready!
+ :::
+ :::
+
+  ▼ NORMAL   tab change focus • / or ctrl+p commands • shift+tab mode • ctrl+l models • ctrl+j newline • ctrl+c quit • ctrl+g more
+
