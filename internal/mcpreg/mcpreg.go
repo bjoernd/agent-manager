@@ -93,6 +93,7 @@ var knownStyles = map[string]bool{
 	"antigravity":  true,
 	"cursor":       true,
 	"kiro":         true,
+	"crush":        true,
 	"copilot":      true,
 	StyleNone:      true,
 }
@@ -116,8 +117,9 @@ func Style(toolName, explicit string) string {
 // Apply mutates a session launch so the tool sees the MCP server: it may
 // append flags to command, add environment variables, write a config file
 // under hooksDir, or run a one-time registration. exe is the agent-manager
-// binary the generated configs point at.
-func Apply(style, exe, hooksDir, command string, env map[string]string) (string, error) {
+// binary the generated configs point at. cwd is the session's working
+// directory, used when a tool accepts a relative config path.
+func Apply(style, exe, hooksDir, command string, env map[string]string, cwd string) (string, error) {
 	// Every command a registration runs shares this one deadline.
 	ctx, cancel := context.WithTimeout(context.Background(), RegistrationTimeout)
 	defer cancel()
@@ -184,6 +186,20 @@ func Apply(style, exe, hooksDir, command string, env map[string]string) (string,
 		if err := ensureKiroRegistered(ctx, exe, hooksDir); err != nil {
 			return "", err
 		}
+		return command, nil
+	case "crush":
+		if err := ensureCrushRegistered(ctx, exe, env, cwd); err != nil {
+			if errors.Is(err, context.DeadlineExceeded) {
+				// A lock another writer holds for the whole wait is the
+				// CLI not answering: nothing was written, so the next
+				// launch tries again.
+				return "", &TimeoutError{Tool: "crush", Limit: RegistrationTimeout}
+			}
+			return "", err
+		}
+		// A shared Crush backend would bind all MCP calls in one directory to
+		// the first managed row that started it.
+		env["CRUSH_CLIENT_SERVER"] = "0"
 		return command, nil
 	case "copilot":
 		path := filepath.Join(hooksDir, "mcp-copilot.json")

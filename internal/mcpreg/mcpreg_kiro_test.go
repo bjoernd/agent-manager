@@ -22,7 +22,7 @@ exit 1
 	t.Setenv("FAKE_KIRO_ARGS", argsPath)
 	exe := "/opt/bin/agent-manager"
 	env := map[string]string{hooks.EnvSessionID: "sess-abcd"}
-	command, err := Apply("kiro", exe, dir, "kiro-cli chat", env)
+	command, err := Apply("kiro", exe, dir, "kiro-cli chat", env, t.TempDir())
 	testenv.Must(t, err)
 	if command != "kiro-cli chat" || env[hooks.EnvSessionID] != "sess-abcd" || len(env) != 1 {
 		t.Fatalf("command = %q, env = %v", command, env)
@@ -50,7 +50,7 @@ echo "MCP server 'agent-manager' already exists in global config. Use --force to
 exit 1
 `)
 	testenv.Must(t, os.WriteFile(filepath.Join(dir, "mcp-kiro-registered"), []byte("/old/agent-manager"), 0o644))
-	if _, err := Apply("kiro", "/opt/bin/agent-manager", dir, "kiro-cli chat", map[string]string{}); err != nil {
+	if _, err := Apply("kiro", "/opt/bin/agent-manager", dir, "kiro-cli chat", map[string]string{}, t.TempDir()); err != nil {
 		t.Fatal(err)
 	}
 	marker, err := os.ReadFile(filepath.Join(dir, "mcp-kiro-registered"))
@@ -62,14 +62,14 @@ exit 1
 func TestApplyKiroSkipsWhenMarkerMatches(t *testing.T) {
 	dir := fakeCLI(t, "kiro-cli", "exit 1\n")
 	testenv.Must(t, os.WriteFile(filepath.Join(dir, "mcp-kiro-registered"), []byte("/opt/bin/agent-manager"), 0o644))
-	if _, err := Apply("kiro", "/opt/bin/agent-manager", dir, "kiro-cli chat", map[string]string{}); err != nil {
+	if _, err := Apply("kiro", "/opt/bin/agent-manager", dir, "kiro-cli chat", map[string]string{}, t.TempDir()); err != nil {
 		t.Fatalf("a matching marker still ran kiro-cli: %v", err)
 	}
 }
 
 func TestApplyKiroReportsAFailedAdd(t *testing.T) {
 	dir := fakeCLI(t, "kiro-cli", "echo 'You are not logged in' >&2\nexit 1\n")
-	_, err := Apply("kiro", "/opt/bin/agent-manager", dir, "kiro-cli chat", map[string]string{})
+	_, err := Apply("kiro", "/opt/bin/agent-manager", dir, "kiro-cli chat", map[string]string{}, t.TempDir())
 	if err == nil || !strings.HasPrefix(err.Error(), "kiro mcp add: ") || !strings.Contains(err.Error(), "not logged in") {
 		t.Fatalf("err = %v", err)
 	}
