@@ -132,7 +132,7 @@ func RelaunchInPane(driver *tmux.Driver, st *store.Store, hookManager *hooks.Man
 	if err != nil {
 		return store.Session{}, "", err
 	}
-	command, env, warning, err := launch.Environment(hookManager, sess.Tool, tool, base, sess.ID, sess.Cwd, launchedAt, profile)
+	command, env, warning, err := launch.Environment(hookManager, sess.Tool, tool, base, sess.ID, sess.Cwd, launchedAt, profile, sess.SpawnedBy)
 	if err != nil {
 		return store.Session{}, "", err
 	}
