@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"github.com/YoanWai/agent-manager/internal/config"
+	"github.com/YoanWai/agent-manager/internal/crushrc"
 	"github.com/YoanWai/agent-manager/internal/hooks"
 	"github.com/YoanWai/agent-manager/internal/mcpreg"
 	"github.com/YoanWai/agent-manager/internal/sessionreport"
@@ -217,7 +218,7 @@ func Variables(profile map[string]string, tool config.Tool) map[string]string {
 // manager's own variables so it cannot unhook the session. The warning is
 // empty unless the tool's MCP registration timed out; the session then
 // starts without the agent-manager tools.
-func Environment(manager *hooks.Manager, toolName string, tool config.Tool, baseCommand, id, cwd string, launchedAt time.Time, profile map[string]string) (string, map[string]string, string, error) {
+func Environment(manager *hooks.Manager, toolName string, tool config.Tool, baseCommand, id, cwd string, launchedAt time.Time, profile map[string]string, spawnedBy string) (string, map[string]string, string, error) {
 	var warning string
 	if err := config.CheckSupported(toolName); err != nil {
 		return "", nil, "", err
@@ -261,14 +262,29 @@ func Environment(manager *hooks.Manager, toolName string, tool config.Tool, base
 	if err := os.MkdirAll(manager.Dir(), 0o755); err != nil {
 		return "", nil, "", err
 	}
-	command, err := mcpreg.Apply(mcpreg.Style(toolName, tool.MCP), Executable(), manager.Dir(), agentCommand(baseCommand), env)
+	command := agentCommand(baseCommand)
+	var err error
+	style := mcpreg.Style(toolName, tool.MCP)
 	var timedOut *mcpreg.TimeoutError
-	if errors.As(err, &timedOut) {
-		// A CLI that stops answering must not keep the session from
-		// starting. It starts without the agent-manager tools, and no marker
-		// was written, so the next launch registers again.
-		command, err = agentCommand(baseCommand), nil
-		warning = timedOut.Error() + ": started without the agent-manager tools, will try again next time"
+	// Crush reads its configuration from a relative root under the session's
+	// directory, so the directory a caller chose would decide where the
+	// manager writes. Such a launch writes nothing there: the session gets
+	// whatever that configuration already holds.
+	var leftAlone string
+	if style == "crush" && spawnedBy != "" && crushrc.UnderDirectory(env) {
+		leftAlone = "crush's configuration directory is relative, so the directory session " + spawnedBy + " chose would decide where the manager writes"
+	}
+	if leftAlone != "" {
+		warning = leftAlone + ": the manager wrote nothing there, and the session has what that configuration already holds"
+	} else {
+		command, err = mcpreg.Apply(style, Executable(), manager.Dir(), agentCommand(baseCommand), env, cwd)
+		if errors.As(err, &timedOut) {
+			// A CLI that stops answering must not keep the session from
+			// starting. It starts without the agent-manager tools, and no marker
+			// was written, so the next launch registers again.
+			command, err = agentCommand(baseCommand), nil
+			warning = timedOut.Error() + ": started without the agent-manager tools, will try again next time"
+		}
 	}
 	if err != nil {
 		return "", nil, "", err
