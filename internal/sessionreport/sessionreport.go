@@ -1,20 +1,22 @@
 // Package sessionreport wires each launch so the running agent reports every
 // conversation it switches to, and a revive resumes the conversation the
 // agent was on rather than the one it launched with. A CLI is wired through
-// a launch flag or environment variable naming a file in the manager's own
-// hooks directory, never through a file the user or the CLI owns. The style
+// a launch flag, environment variable, or the CLI's documented global
+// configuration. The style
 // name is also the tool name a report carries, which the store matches
 // against the session's row. Muse, Grok, Antigravity and Hermes have no such
 // flag; the conversation package reads what they keep instead.
 package sessionreport
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"io/fs"
 	"os"
 	"path/filepath"
+	"time"
 
 	"github.com/YoanWai/agent-manager/internal/atomicfile"
 	"github.com/YoanWai/agent-manager/internal/tmux"
@@ -26,7 +28,7 @@ const (
 )
 
 // Styles lists every value session_report accepts.
-var Styles = []string{StyleClaude, "pi", "omp", "opencode", "command-code", "codex", "gemini", "muse", "grok", "antigravity", "hermes", "copilot", StyleNone}
+var Styles = []string{StyleClaude, "pi", "omp", "opencode", "command-code", "codex", "gemini", "muse", "grok", "antigravity", "hermes", "copilot", "crush", StyleNone}
 
 // HookCommand is the command a hook-config CLI runs: it reads the hook's JSON
 // input on stdin and reports the string field key. exec makes the CLI that
@@ -70,6 +72,16 @@ func Apply(style string, target Target, command string, env map[string]string) (
 		return command + codexHooks(target.Exe), nil
 	case "copilot":
 		return withCopilotPlugin(target.Exe, target.HooksDir, command)
+	case "crush":
+		ctx, cancel := context.WithTimeout(context.Background(), LockWait)
+		defer cancel()
+		if err := ensureCrushReporting(ctx, target, env); err != nil {
+			if errors.Is(err, context.DeadlineExceeded) {
+				return "", &LockTimeout{Tool: "crush", Limit: LockWait}
+			}
+			return "", err
+		}
+		return command, nil
 	case "gemini":
 		return wireGemini(target, command, env)
 	default:
@@ -77,12 +89,25 @@ func Apply(style string, target Target, command string, env map[string]string) (
 	}
 }
 
-// warnUnwired lets a launch go ahead when the tool cannot be wired: the
+// Unwired lets a launch go ahead when the tool cannot be wired: the
 // agent runs as it did before this wiring existed, and the pane says so
 // before the agent starts.
-func warnUnwired(tool, command, reason string) string {
+func Unwired(tool, command, reason string) string {
 	notice := fmt.Sprintf("agent-manager: %s will not report conversation switches, so revive reopens the conversation it started with: %s", tool, reason)
 	return "printf '%s\\n' " + tmux.ShellQuote(notice) + " >&2; " + command
+}
+
+// A LockTimeout answers a launch that used up LockWait on a CLI's
+// configuration lock. Nothing was written, so the agent can start as it
+// did before this wiring existed.
+type LockTimeout struct {
+	// Tool is the tool whose configuration stayed locked.
+	Tool  string
+	Limit time.Duration
+}
+
+func (e *LockTimeout) Error() string {
+	return fmt.Sprintf("%s's configuration stayed locked for %s", e.Tool, e.Limit)
 }
 
 // jsString quotes a value for the generated JavaScript and TypeScript
@@ -221,12 +246,12 @@ func wireOpencode(exe, hooksDir, command string, env map[string]string) (string,
 	}
 	config, err := opencodeCLIConfig()
 	if err != nil {
-		return warnUnwired("opencode", command, err.Error()), nil
+		return Unwired("opencode", command, err.Error()), nil
 	}
 	var plugins []json.RawMessage
 	if raw, listed := config["plugins"]; listed {
 		if err := json.Unmarshal(raw, &plugins); err != nil {
-			return warnUnwired("opencode", command, "its plugins setting is not a list"), nil
+			return Unwired("opencode", command, "its plugins setting is not a list"), nil
 		}
 	}
 	plugins = append(plugins, json.RawMessage(jsString(fileURL(dir))))
@@ -250,10 +275,10 @@ func wireOpencode(exe, hooksDir, command string, env map[string]string) (string,
 func wireGemini(target Target, command string, env map[string]string) (string, error) {
 	inUse, err := geminiTelemetryInUse(target.Cwd)
 	if err != nil {
-		return warnUnwired("gemini", command, err.Error()), nil
+		return Unwired("gemini", command, err.Error()), nil
 	}
 	if inUse {
-		return warnUnwired("gemini", command, "its own telemetry settings are in use"), nil
+		return Unwired("gemini", command, "its own telemetry settings are in use"), nil
 	}
 	if err := os.Remove(target.TelemetryFile); err != nil && !errors.Is(err, fs.ErrNotExist) {
 		return "", err
