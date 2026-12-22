@@ -919,6 +919,7 @@ func TestStuckGraceAcrossBuiltinTools(t *testing.T) {
 		"cursor":       "  Reply with the single word pong.\n\n ⠘⠆ Working\n\n  → Plan, search, build anything\n\n  Auto\n  ~/project\n",
 		"kiro":         "  › Run the shell command: ls\n◦ Thinking... (esc to cancel)\n────────────────\nDefault · auto · ◔ 1%    ~/project\n›  Kiro is working · 1s · Type to steer · Ctrl+S to queue\n",
 		"copilot":      " ❯ Run the shell command `date`.                    14:20\n\n ~/project [⎇ main]                    Session: 0 AIC used\n────────────────\n❯\n────────────────\n ◉ Working ctrl+c interrupt                    Copilot Fusion → mai-code-2-flash\n",
+		"crush":        " │ Write a detailed explanation of database indexing.\n\n cF4A5)€cE8£9=@b Thinking 10s\n\n > Processing...\n",
 	}
 	shimmer := func(pane string, frame int) string {
 		return fmt.Sprintf("\x1b[38;5;%dm", 245+frame) + pane + "\x1b[39m"

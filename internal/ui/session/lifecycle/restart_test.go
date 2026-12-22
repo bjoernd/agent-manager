@@ -35,12 +35,13 @@ func TestRestartLaunchIsAFreshStartForEveryShippedTool(t *testing.T) {
 			}
 		}
 		if tool.SessionIDFlag == "" {
-			// Some tools mint their own id; the poller captures it.
+			// Some tools mint their own id; the poller captures or receives a
+			// native report of it.
 			if agentSessionID != "" || rest != "" {
 				t.Errorf("%s: restart handed an id to a tool that mints its own: %q", name, command)
 			}
-			if tool.SessionStore == "" {
-				t.Errorf("%s: no session_id_flag and no session_store leaves restart with no conversation id at all", name)
+			if tool.SessionStore == "" && tool.SessionReport == "none" {
+				t.Errorf("%s: no session_id_flag, session_store or session_report leaves restart with no conversation id at all", name)
 			}
 			continue
 		}

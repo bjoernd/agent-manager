@@ -1,0 +1,32 @@
+
+   Charm™ CRUSH ╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱ ~/t/a/w/done • 2% • ctrl+d open
+
+ │ Reply with exactly CRUSH_FIXTURE_OK and nothing else.
+
+   The user wants exactly "CRUSH_FIXTURE_OK" and nothing else. No tools needed. Just reply with
+   that exact string.
+
+   Thought for 1s
+
+   CRUSH_FIXTURE_OK
+
+   ◇ GLM-5.4 via Z.AI in 3s • 17:24 ─────────────────────────────────────────────────────────────
+
+
+
+
+
+
+
+
+
+
+
+
+
+   > Ready!
+ :::
+ :::
+
+  ▼ NORMAL   tab focus chat • shift+tab mode • / or ctrl+p commands • ctrl+l models …
+
