@@ -1,0 +1,32 @@
+
+   Charm™ CRUSH ╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱ ~/t/a/w/fix • 4% • ctrl+d open
+
+     rarely helps, because it still returns a large share of the table. An index on an email
+     address or ID r╭──────────────────────────────────────────────────────────╮
+     - **Watch for i│ Permission Required ╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱ │OWER(email) =
+     ...`), leading │                                                          │l stop the
+     planner from us│ Tool bash                                                │hat matches it.
+     - **Verify with│ Path /tmp/amval/work/fix                                 │rge tables, and
+     check the estim│ Desc Count words in previous answer via wc               │
+     - **Review inde│                                                          │as
+     `pg_stat_user_i│                                                        ┃ │
+                    │   cat <<'EOF' | wc -w                                  │ │
+     ## Summary     │   # Database Indexing                                  │ │
+                    │                                                        │ │
+     An index trades│   ## The problem indexes solve                         │ │ter reads. It
+     does this by ke│                                                        │ │ the database
+     can find rows i│   Without an index, a database has only one way to     │ │dexes based on
+     the queries you│   find a row: read every row in the table and check    │ │s, and use
+     covering indexe│   whether it matches. This is called a full table      │ │er that every
+     index adds cost│   scan, and its cost grows linearly with table size.   │ │
+     EOF            │   A thousand-row table scans instantly; a hundred-     │ │
+                    │   million-row table can take minutes. An index is a    │ │
+   Requesting permis│   separate, compact data structure that stores a copy  │ │
+                    │   of one or more columns in sorted order, together     │ │
+                    │                                                          │
+   > Brrrrr...      │                 Allow      Allow for Session      Deny   │
+ :::                │ ←/→ choose • enter confirm • esc deny …                  │
+ :::                ╰──────────────────────────────────────────────────────────╯
+
+  ▼ NORMAL   esc cancel • tab focus chat • shift+tab mode • / or ctrl+p commands • ctrl+l models …
+
