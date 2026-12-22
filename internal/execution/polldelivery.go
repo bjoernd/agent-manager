@@ -219,7 +219,13 @@ func (p *Runner) maybeDeliverInbox(sess store.Session, pane, derived string, age
 	// the submit, the message waits on the turn that only an accepted
 	// prompt starts, and the queue waits behind the prompt if it comes back.
 	if reporting {
-		if report, reported := p.awaitSubmitReport(ctx, sess, before); reported && !report.TurnStarted() {
+		report, reported, err := p.awaitSubmitReport(ctx, sess, before)
+		if err != nil {
+			// Neither confirmed nor refused while the row cannot be read, the
+			// send waits as submitted for a pass that can read it.
+			return false, errors.Join(err, p.store.MarkSubmitted(msg.ID, sentAt))
+		}
+		if reported && !report.TurnStarted() {
 			return true, p.store.MarkSubmitted(msg.ID, sentAt)
 		}
 	}
@@ -253,18 +259,43 @@ func (p *Runner) submitBaseline(sess store.Session) (hooks.Report, bool, error) 
 // awaitSubmitReport waits, inside the send's own budget, for the hooks to
 // write a report other than the one read before the send. A submit they
 // never report in that time is left to the composer, which is all a send
-// without hooks has to go on.
-func (p *Runner) awaitSubmitReport(ctx context.Context, sess store.Session, before hooks.Report) (hooks.Report, bool) {
+// without hooks has to go on. A report the row cannot be read to place ends
+// the wait with what stopped it.
+func (p *Runner) awaitSubmitReport(ctx context.Context, sess store.Session, before hooks.Report) (hooks.Report, bool, error) {
 	for {
 		if report, ok := p.submitReport(sess); ok && (report.State != before.State || !report.At.Equal(before.At)) {
-			return report, true
+			speaks, err := p.placeReport(sess, report)
+			if err != nil {
+				return hooks.Report{}, false, err
+			}
+			if speaks {
+				return report, true, nil
+			}
 		}
 		select {
 		case <-ctx.Done():
-			return hooks.Report{}, false
+			return hooks.Report{}, false, nil
 		case <-time.After(submitReportPoll):
 		}
 	}
+}
+
+// placeReport says whether a report on the session's hooks speaks for the
+// row as it stands now. A report that carries no stamp speaks for any
+// session. One that does may match a copy from the start of the pass that
+// still holds a launch the row has left, and that launch's reporter can
+// write once more after it, so the row is read for every stamped report. A
+// row that cannot be read stops the caller with the reason, so a send is
+// neither confirmed nor refused on a guess.
+func (p *Runner) placeReport(sess store.Session, report hooks.Report) (bool, error) {
+	if unstamped(report) {
+		return true, nil
+	}
+	speaks, err := p.speaksForRowNow(sess.ID, report)
+	if err != nil {
+		return false, fmt.Errorf("could not read %s's row to place a report from its hooks: %w", sess.Name, err)
+	}
+	return speaks, nil
 }
 
 // submitReportPoll is how often a send rereads the hooks for its submit.
@@ -278,10 +309,16 @@ const submitReportPoll = 25 * time.Millisecond
 // event reported no turn on it.
 func (p *Runner) settleSubmit(sess store.Session, msg store.InboxMessage, derived string, agentAlive bool) error {
 	if report, ok := p.submitReport(sess); ok && report.TurnStarted() {
-		if err := ignoreDeletedSession(p.store.SetLastPrompt(sess.ID, msg.Body)); err != nil {
+		speaks, err := p.placeReport(sess, report)
+		if err != nil {
 			return err
 		}
-		return p.store.ConfirmSubmitted(msg.ID)
+		if speaks {
+			if err := ignoreDeletedSession(p.store.SetLastPrompt(sess.ID, msg.Body)); err != nil {
+				return err
+			}
+			return p.store.ConfirmSubmitted(msg.ID)
+		}
 	}
 	if agentAlive && !pendingDeliverable(derived) {
 		return nil

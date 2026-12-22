@@ -29,6 +29,13 @@ import (
 	"github.com/YoanWai/agent-manager/internal/tmux"
 )
 
+// reportOrigin is the conversation and the launch a hook report speaks for.
+// A report names neither when a CLI's own hook wrote it.
+type reportOrigin struct {
+	conversation string
+	launch       *int64
+}
+
 // Runner drives the session polling loop in its own goroutine, so status
 // updates keep landing in the store even while the TUI is suspended
 // inside a tmux attach. Consumers receive typed Result observations.
@@ -40,6 +47,7 @@ type Runner struct {
 	hooks         *hooks.Manager
 	gitDrv        *git.Driver
 	statusSources map[string]string
+	statusReports map[string]reportOrigin
 	sessionStores map[string]string
 	transcripts   map[string]transcriptTailCache
 	mcpStyles     map[string]string
@@ -470,6 +478,7 @@ func (p *Runner) step(ctx context.Context) Result {
 			continue
 		}
 		live := panes[sess.ID].PID > 0
+		delete(p.statusReports, sess.ID)
 		claimed, delivered := false, false
 		// Only a pane this pass read without typing into it, or one that is
 		// gone, can say the turn that asked to end has ended.
@@ -621,12 +630,21 @@ func (p *Runner) step(ctx context.Context) Result {
 			// The row can be claimed by the manager that can see its pane
 			// between this pass listing it and reaching here, and a status
 			// derived without that pane must not land on top of the claim.
-			written, changed, previous, err := p.store.UpdateStatusOnSocket(sess.ID, newStatus, socket)
+			// A status derived from a hook report lands only while the
+			// conversation and the launch it speaks for are still the row's.
+			origin := p.statusReports[sess.ID]
+			written, changed, previous, err := p.store.UpdateStatusOnSocket(sess.ID, newStatus, socket, origin.conversation, origin.launch)
 			if err != nil {
 				return Result{Err: err}
 			}
-			if written && newStatus != sess.Status {
-				sessions[i].Status = newStatus
+			if written {
+				if origin.conversation != "" {
+					sess.AgentSessionID = origin.conversation
+					sessions[i].AgentSessionID = origin.conversation
+				}
+				if newStatus != sess.Status {
+					sessions[i].Status = newStatus
+				}
 			}
 			// Managers sharing a server derive the same transition; only
 			// the one whose write moved the stored status announces it.
