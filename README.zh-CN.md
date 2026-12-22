@@ -43,7 +43,7 @@
 
 > 本文是英文 [README](README.md) 的翻译。两者不一致时，以英文版为准。
 
-Claude Code、Codex、OpenCode、Grok、Gemini CLI、Antigravity CLI、Pi、Command Code、Hermes Agent、Muse Code、Oh My Pi 和 Cursor CLI 可以并排运行。每个工具都运行在自己的持久 tmux 会话中。
+Claude Code、Codex、OpenCode、Grok、Gemini CLI、Antigravity CLI、Pi、Command Code、Hermes Agent、Muse Code、Oh My Pi、Cursor CLI 和 Crush 可以并排运行。每个工具都运行在自己的持久 tmux 会话中。
 
 agent-manager 是你已有 CLI 之上的一层薄壳。每个会话启动的都是你本机安装的原版工具：你的登录、订阅、配置文件、MCP 服务器，以及工具自带的所有功能都原样保留，和在普通终端里运行完全一样。
 
@@ -99,7 +99,7 @@ agent-manager spawn --tool claude --env claude-work
 
 ## 支持的工具
 
-状态检测支持 **Claude Code**、**OpenCode**、**Codex**、**Grok Build**、**Gemini CLI**、**Antigravity CLI**、**Pi**、**Command Code**、**Hermes Agent**、**Muse Code**、**Oh My Pi** 和 **Cursor CLI**。每个工具的启动、恢复、分叉和状态规则都内置在二进制文件中（Hermes、Antigravity、Oh My Pi 和 Cursor CLI 不支持分叉），所以升级一次就能拿到所有工具的最新规则（见 [Configuration](docs/configuration.md#agent-clis)）。想支持列表外的 CLI，请提交 [功能请求](https://github.com/wainmann/agent-manager/issues/new/choose)。
+状态检测支持 **Claude Code**、**OpenCode**、**Codex**、**Grok Build**、**Gemini CLI**、**Antigravity CLI**、**Pi**、**Command Code**、**Hermes Agent**、**Muse Code**、**Oh My Pi**、**Cursor CLI** 和 **Crush**。每个工具的启动、恢复、分叉和状态规则都内置在二进制文件中（Hermes、Antigravity、Oh My Pi、Cursor CLI 和 Crush 不支持分叉），所以升级一次就能拿到所有工具的最新规则（见 [Configuration](docs/configuration.md#agent-clis)）。想支持列表外的 CLI，请提交 [功能请求](https://github.com/wainmann/agent-manager/issues/new/choose)。
 
 ## 安装
 
