@@ -1,6 +1,7 @@
 package sessioncmd
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"flag"
@@ -12,13 +13,14 @@ import (
 	"time"
 
 	"github.com/YoanWai/agent-manager/internal/agentsession"
+	"github.com/YoanWai/agent-manager/internal/atomicfile"
 	"github.com/YoanWai/agent-manager/internal/conversation"
 	"github.com/YoanWai/agent-manager/internal/hooks"
 	"github.com/YoanWai/agent-manager/internal/status"
 	"github.com/YoanWai/agent-manager/internal/store"
 )
 
-const trackConversationUsage = "usage: agent-manager track-conversation --tool <tool> (--id <id> | --key <json-field> [--unless <json-field>] [--source <json-field>])"
+const trackConversationUsage = "usage: agent-manager track-conversation --tool <tool> (--id <id> | --key <json-field> [--unless <json-field>] [--source <json-field>]) [--state <state> --state-event <start|end>]"
 
 // A report can arrive before the row it names exists, since a spawn creates
 // the row once the pane is up. The wait stays short because the agent that
@@ -47,8 +49,18 @@ func TrackConversation(configDir string, args []string, stdin io.Reader) error {
 	unless := set.String("unless", "", "a field of the JSON input that marks a report from a subagent, which is not the conversation the pane shows")
 	source := set.String("source", "", "a field of the JSON input that says how the conversation started, where clear moves the session even from outside its pane")
 	spawned := set.Bool("spawned", false, "the CLI may run its agent below the process its launch started, in its process group")
-	if err := set.Parse(args); err != nil || set.NArg() > 0 || *tool == "" || (*id == "") == (*key == "") || (*unless != "" && *key == "") || (*source != "" && *key == "") {
+	state := set.String("state", "", "the lifecycle state to write when the reported conversation is still current")
+	stateEvent := set.String("state-event", "", "whether the lifecycle state starts or ends a turn")
+	if err := set.Parse(args); err != nil || set.NArg() > 0 || *tool == "" || (*id == "") == (*key == "") || (*unless != "" && *key == "") || (*source != "" && *key == "") || (*state == "") != (*stateEvent == "") || (*stateEvent != "" && *stateEvent != "start" && *stateEvent != "end") {
 		return errors.New(trackConversationUsage)
+	}
+	// A launch that could not be wired leaves no status file. Hooks an
+	// earlier launch installed still report its conversation, and an end
+	// event stays an end: a turn's late end for a conversation the session
+	// left must not take the row back to it.
+	statusFile := os.Getenv(hooks.EnvStatusFile)
+	if *state != "" && statusFile == "" {
+		*state = ""
 	}
 	var input []byte
 	if *key != "" {
@@ -103,7 +115,42 @@ func TrackConversation(configDir string, args []string, stdin io.Reader) error {
 			return err
 		}
 	}
-	return reportConversation(st, row, *tool, reported, launch, reportWait)
+	if *stateEvent != "end" {
+		if err := reportConversation(st, row, *tool, reported, launch, reportWait); err != nil {
+			return err
+		}
+	}
+	if *state == "" {
+		return nil
+	}
+	// The lock spans the row's check and the write, so a completion and the
+	// start of the next turn cannot interleave. Adoption comes first: a
+	// status lock another hook holds for the whole wait then costs the
+	// status alone, and the next event finds the row on the conversation.
+	ctx, cancel := context.WithTimeout(context.Background(), reportWait)
+	defer cancel()
+	unlock, err := atomicfile.Lock(ctx, statusFile)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = unlock() }()
+	current, err := st.Get(row)
+	if err != nil {
+		return err
+	}
+	if current.AgentSessionID != reported || store.LaunchStamp(current.AgentLaunchedAt) != launch {
+		return nil
+	}
+	return writeHookStatus(statusFile, *state, reported, launch)
+}
+
+// writeHookStatus leaves a lifecycle state for the poller with the
+// conversation and the launch it speaks for. A row switches conversations
+// within a launch, and a revive hands its conversation to a new launch, so
+// the state alone would let an old turn's end, or the outgoing launch's last
+// report, stand for the row.
+func writeHookStatus(path, state, conversation string, launch int64) error {
+	return atomicfile.WriteFile(path, []byte(state+" "+conversation+" "+strconv.FormatInt(launch, 10)), 0o644)
 }
 
 // reportedByLaunchedAgent asks whether reporter, the process that ran this

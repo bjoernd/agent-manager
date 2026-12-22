@@ -685,23 +685,25 @@ func TestAssembleResumeQueuesTheNotesASlashCommandCannotCarry(t *testing.T) {
 
 // Crush reads its configuration from a relative root under the session's
 // directory, so a directory a caller chose would decide where the manager
-// writes its block. Such a launch leaves the configuration alone and starts
-// without the tools; a directory the user's own session chose is written.
+// writes its blocks. Such a launch leaves the configuration alone, starts
+// without the tools and reports no conversation; a directory the user's own
+// session chose is written.
 func TestCrushLaunchLeavesARelativeConfigurationToACaller(t *testing.T) {
 	for name, tc := range map[string]struct {
-		tool, spawnedBy string
-		written         bool
+		tool, mcp, spawnedBy string
+		written              bool
 	}{
-		"the user's own session":                {"crush", "", true},
-		"a caller's session":                    {"crush", "caller-1", false},
-		"a caller's session, a tool like Crush": {"mycrush", "caller-1", false},
+		"the user's own session":                 {"crush", "crush", "", true},
+		"a caller's session":                     {"crush", "crush", "caller-1", false},
+		"a caller's session, a tool like Crush":  {"mycrush", "crush", "caller-1", false},
+		"a caller's session with MCP turned off": {"crush", "none", "caller-1", false},
 	} {
 		t.Run(name, func(t *testing.T) {
 			dir := t.TempDir()
 			manager := hooks.NewManager(t.TempDir())
 			profile := map[string]string{"CRUSH_GLOBAL_CONFIG": "config"}
-			tool := config.Tool{Command: "cat", MCP: "crush"}
-			_, env, warning, err := Environment(manager, tc.tool, tool, tool.Command, "abcd1234", dir, time.Time{}, profile, tc.spawnedBy)
+			tool := config.Tool{Command: "cat", MCP: tc.mcp, SessionReport: "crush"}
+			command, env, warning, err := Environment(manager, tc.tool, tool, tool.Command, "abcd1234", dir, time.Time{}, profile, tc.spawnedBy)
 			testenv.Must(t, err)
 			_, statErr := os.Stat(filepath.Join(dir, "config", "crushrc"))
 			if written := statErr == nil; written != tc.written {
@@ -717,6 +719,33 @@ func TestCrushLaunchLeavesARelativeConfigurationToACaller(t *testing.T) {
 			// would hand the session the identity of the row that started it.
 			if got := env["CRUSH_CLIENT_SERVER"]; got != "0" {
 				t.Fatalf("local mode is %q, want %q: the session must keep its own row's identity", got, "0")
+			}
+			if _, reporting := env[hooks.EnvStatusFile]; reporting != (tc.written && tracksConversations) {
+				t.Fatalf("status file in the launch's environment: %v want %v", reporting, tc.written && tracksConversations)
+			}
+			if notice := strings.Contains(command, "configuration was left as it is"); notice != (!tc.written && tracksConversations) {
+				t.Fatalf("pane notice present %v want %v, command %q", notice, !tc.written && tracksConversations, command)
+			}
+		})
+	}
+}
+
+// Crush's shared backend runs every window's hooks with the environment of
+// the terminal that started it, so a later row's reports would name the row
+// that started the server. A launch that installs the reporting hooks keeps
+// the session in local mode, whether or not it registers the MCP server.
+func TestCrushLaunchWithItsHooksKeepsTheSessionInLocalMode(t *testing.T) {
+	for name, mcp := range map[string]string{"the MCP server registered": "crush", "no MCP server registered": "none"} {
+		t.Run(name, func(t *testing.T) {
+			t.Setenv("CRUSH_GLOBAL_CONFIG", t.TempDir())
+			tool := config.Tool{Command: "cat", MCP: mcp, SessionReport: "crush"}
+			_, env, _, err := Environment(hooks.NewManager(t.TempDir()), "crush", tool, tool.Command, "abcd1234", t.TempDir(), time.Time{}, nil, "")
+			testenv.Must(t, err)
+			// Registration sets it on every platform; the hooks only where
+			// conversations are tracked.
+			want := mcp == "crush" || tracksConversations
+			if got := env["CRUSH_CLIENT_SERVER"] == "0"; got != want {
+				t.Fatalf("local mode set %v want %v", got, want)
 			}
 		})
 	}
