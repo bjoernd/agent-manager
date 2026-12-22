@@ -43,7 +43,7 @@
 
 > この文書は英語版 [README](README.md) の翻訳です。内容が異なる場合は英語版が正となります。
 
-Claude Code、Codex、OpenCode、Grok、Gemini CLI、Antigravity CLI、Pi、Command Code、Hermes Agent、Muse Code、Oh My Pi、Cursor CLI を並べて動かせます。各ツールはそれぞれ専用の永続 tmux セッションで動きます。
+Claude Code、Codex、OpenCode、Grok、Gemini CLI、Antigravity CLI、Pi、Command Code、Hermes Agent、Muse Code、Oh My Pi、Cursor CLI、Crush を並べて動かせます。各ツールはそれぞれ専用の永続 tmux セッションで動きます。
 
 agent-manager は、すでにお使いの CLI の上にかぶせる薄いレイヤーです。各セッションは、インストール済みのツールをそのまま起動します。ログイン、サブスクリプション、設定ファイル、MCP サーバー、ツールが備える機能はすべて引き継がれ、普通のターミナルで使うときとまったく同じように動きます。
 
@@ -99,7 +99,7 @@ agent-manager spawn --tool claude --env claude-work
 
 ## 対応ツール
 
-ステータス検出は **Claude Code**、**OpenCode**、**Codex**、**Grok Build**、**Gemini CLI**、**Antigravity CLI**、**Pi**、**Command Code**、**Hermes Agent**、**Muse Code**、**Oh My Pi**、**Cursor CLI** に対応しています。各ツールの起動、復帰、分岐、ステータスのルールはバイナリに組み込まれているので（Hermes、Antigravity、Oh My Pi、Cursor CLI は分岐に非対応）、アップグレードするだけで全ツールのルールが最新になります（[Configuration](docs/configuration.md#agent-clis) を参照）。リストにない CLI は[機能リクエスト](https://github.com/wainmann/agent-manager/issues/new/choose)からどうぞ。
+ステータス検出は **Claude Code**、**OpenCode**、**Codex**、**Grok Build**、**Gemini CLI**、**Antigravity CLI**、**Pi**、**Command Code**、**Hermes Agent**、**Muse Code**、**Oh My Pi**、**Cursor CLI**、**Crush** に対応しています。各ツールの起動、復帰、分岐、ステータスのルールはバイナリに組み込まれているので（Hermes、Antigravity、Oh My Pi、Cursor CLI、Crush は分岐に非対応）、アップグレードするだけで全ツールのルールが最新になります（[Configuration](docs/configuration.md#agent-clis) を参照）。リストにない CLI は[機能リクエスト](https://github.com/wainmann/agent-manager/issues/new/choose)からどうぞ。
 
 ## インストール
 
