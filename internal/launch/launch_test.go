@@ -1,6 +1,7 @@
 package launch
 
 import (
+	"context"
 	"errors"
 	"os"
 	"os/exec"
@@ -12,10 +13,13 @@ import (
 	"testing"
 	"time"
 
+	"github.com/YoanWai/agent-manager/internal/atomicfile"
 	"github.com/YoanWai/agent-manager/internal/config"
 	"github.com/YoanWai/agent-manager/internal/conversation"
 	"github.com/YoanWai/agent-manager/internal/hooks"
 	"github.com/YoanWai/agent-manager/internal/mcpreg"
+	"github.com/YoanWai/agent-manager/internal/sessionreport"
+	"github.com/YoanWai/agent-manager/internal/status"
 	"github.com/YoanWai/agent-manager/internal/store"
 	"github.com/YoanWai/agent-manager/internal/testenv"
 	"github.com/YoanWai/agent-manager/internal/tmux"
@@ -519,6 +523,176 @@ func TestAssembleCarriesTheDirectiveOverAPastedImagePath(t *testing.T) {
 	}
 }
 
+func fakeCrush(t *testing.T) {
+	t.Helper()
+	bin := t.TempDir()
+	script := "#!/bin/sh\nif [ \"$1\" = --version ]; then echo 'crush version v1.0.0'; exit 0; fi\nexec sleep 30\n"
+	testenv.Must(t, os.WriteFile(filepath.Join(bin, "crush"), []byte(script), 0o755))
+	t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
+	t.Setenv("CRUSH_GLOBAL_CONFIG", t.TempDir())
+}
+
+func TestCrushLaunchStartsWithIdleHookStatus(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("fake crush executable is a shell script")
+	}
+	fakeCrush(t)
+	cfg, err := config.Default()
+	testenv.Must(t, err)
+	tool := cfg.Tools["crush"]
+	manager := hooks.NewManager(t.TempDir())
+	command, env, _, err := Environment(manager, "crush", tool, tool.Command, "abcd1234", t.TempDir(), time.Time{}, nil, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if command != agentLaunch(manager, "crush") {
+		t.Fatalf("command = %q, want no Claude settings flag", command)
+	}
+	data, err := os.ReadFile(env["AGENT_MANAGER_STATUS_FILE"])
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(data) != "idle" {
+		t.Fatalf("initial status = %q want idle", data)
+	}
+}
+
+func TestCrushLaunchReturnsAnIdleStatusWriteFailure(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("fake crush executable is a shell script")
+	}
+	fakeCrush(t)
+	cfg, err := config.Default()
+	testenv.Must(t, err)
+	tool := cfg.Tools["crush"]
+	manager := hooks.NewManager(t.TempDir())
+	testenv.Must(t, os.MkdirAll(manager.Dir(), 0o755))
+	testenv.Must(t, os.Mkdir(manager.StatusFile("abcd1234"), 0o700))
+	if _, _, _, err := Environment(manager, "crush", tool, tool.Command, "abcd1234", t.TempDir(), time.Time{}, nil, ""); err == nil {
+		t.Fatal("Environment succeeded with a directory at the idle status path")
+	}
+}
+
+func TestCrushLaunchWithoutConversationTrackingWritesNoIdleStatus(t *testing.T) {
+	if tracksConversations {
+		t.Skip("conversation tracking is enabled on this platform")
+	}
+	bin := t.TempDir()
+	// npm installs a .ps1 beside every .cmd; a batch shim alone fails
+	// installation validation.
+	for _, name := range []string{"crush.cmd", "crush.ps1"} {
+		testenv.Must(t, os.WriteFile(filepath.Join(bin, name), nil, 0o755))
+	}
+	t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
+	t.Setenv("CRUSH_GLOBAL_CONFIG", t.TempDir())
+	tool := config.Tool{Command: "crush", SessionReport: "crush"}
+	manager := hooks.NewManager(t.TempDir())
+	_, env, _, err := Environment(manager, "crush", tool, tool.Command, "abcd1234", t.TempDir(), time.Time{}, nil, "")
+	testenv.Must(t, err)
+	if env["AGENT_MANAGER_STATUS_FILE"] != "" {
+		t.Fatalf("status path = %q, want tracking disabled", env["AGENT_MANAGER_STATUS_FILE"])
+	}
+	if _, err := os.Stat(manager.StatusFile("abcd1234")); !os.IsNotExist(err) {
+		t.Fatalf("idle status exists with tracking disabled: %v", err)
+	}
+}
+
+// heldCrushLock writes the crushrc an earlier launch fitted with its
+// reporting block, keeps another writer on its lock for the whole test, and
+// points a Crush launch at that directory. It answers the crushrc's path.
+func heldCrushLock(t *testing.T) string {
+	t.Helper()
+	bin := t.TempDir()
+	testenv.Must(t, os.WriteFile(filepath.Join(bin, "crush"), []byte("#!/bin/sh\nexec sleep 30\n"), 0o755))
+	t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
+	config := t.TempDir()
+	t.Setenv("CRUSH_GLOBAL_CONFIG", config)
+	crushrc := filepath.Join(config, "crushrc")
+	testenv.Must(t, os.WriteFile(crushrc, []byte("# Begin agent-manager conversation reporting\nhook add SessionStart --name agent-manager --command old\n# End agent-manager conversation reporting\n"), 0o600))
+	unlock, err := atomicfile.Lock(context.Background(), crushrc)
+	testenv.Must(t, err)
+	t.Cleanup(func() { testenv.Must(t, unlock()) })
+	return crushrc
+}
+
+// The block an earlier launch installed outlives a launch that could not be
+// wired: the held lock kept the manager from touching it.
+func assertEarlierBlockUntouched(t *testing.T, crushrc string) {
+	t.Helper()
+	data, err := os.ReadFile(crushrc)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(data) != "# Begin agent-manager conversation reporting\nhook add SessionStart --name agent-manager --command old\n# End agent-manager conversation reporting\n" {
+		t.Fatalf("the reporting block an earlier launch installed was changed: %q", data)
+	}
+}
+
+// A lock another writer holds for the whole registration starts the session
+// without the tools, and without making the hooks wait on the same holder.
+// No status line stays behind for a launch whose hooks will never write.
+func TestCrushLaunchStartsWithoutToolsWhileTheLockIsHeld(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("fake crush executable is a shell script")
+	}
+	crushrc := heldCrushLock(t)
+	savedRegistration, savedWait := mcpreg.RegistrationTimeout, sessionreport.LockWait
+	mcpreg.RegistrationTimeout, sessionreport.LockWait = 300*time.Millisecond, 300*time.Millisecond
+	t.Cleanup(func() { mcpreg.RegistrationTimeout, sessionreport.LockWait = savedRegistration, savedWait })
+	tool := config.Tool{Command: "crush", SessionReport: "crush"}
+	manager := hooks.NewManager(t.TempDir())
+	testenv.Must(t, os.MkdirAll(manager.Dir(), 0o755))
+	testenv.Must(t, os.WriteFile(manager.StatusFile("abcd1234"), []byte(status.Idle), 0o644))
+	started := time.Now()
+	command, env, warning, err := Environment(manager, "crush", tool, tool.Command, "abcd1234", t.TempDir(), time.Time{}, nil, "")
+	testenv.Must(t, err)
+	if !strings.Contains(warning, "crush MCP registration did not finish within 300ms") {
+		t.Fatalf("warning = %q, want the registration's deadline", warning)
+	}
+	if want := asAgentProcess(manager.AgentFile("abcd1234"), store.LaunchStamp(time.Time{}), sessionreport.Unwired("crush", agentCommand("crush"), "crush MCP registration did not finish within 300ms")); command != want {
+		t.Fatalf("command = %q, want the pane's notice naming the registration's deadline, not a second wait", command)
+	}
+	if _, set := env[hooks.EnvStatusFile]; set {
+		t.Fatalf("an unwired launch was given the status file %q", env[hooks.EnvStatusFile])
+	}
+	if _, err := os.Stat(manager.StatusFile("abcd1234")); !os.IsNotExist(err) {
+		t.Fatalf("an earlier launch's status line outlived an unwired launch: %v", err)
+	}
+	if waited := time.Since(started); waited > 2*time.Second {
+		t.Fatalf("the launch waited %s on the lock", waited)
+	}
+	assertEarlierBlockUntouched(t, crushrc)
+}
+
+// With the tools off only the hooks wait on the lock, and a held one starts
+// the session unwired the same way, with nothing to warn about.
+func TestCrushLaunchStartsUnwiredWhileOnlyTheHooksLockIsHeld(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("fake crush executable is a shell script")
+	}
+	crushrc := heldCrushLock(t)
+	saved := sessionreport.LockWait
+	sessionreport.LockWait = 300 * time.Millisecond
+	t.Cleanup(func() { sessionreport.LockWait = saved })
+	tool := config.Tool{Command: "crush", SessionReport: "crush", MCP: mcpreg.StyleNone}
+	manager := hooks.NewManager(t.TempDir())
+	command, env, warning, err := Environment(manager, "crush", tool, tool.Command, "abcd1234", t.TempDir(), time.Time{}, nil, "")
+	testenv.Must(t, err)
+	if warning != "" {
+		t.Fatalf("warning = %q, want none with the tools off", warning)
+	}
+	if want := asAgentProcess(manager.AgentFile("abcd1234"), store.LaunchStamp(time.Time{}), sessionreport.Unwired("crush", agentCommand("crush"), "crush's configuration stayed locked for 300ms")); command != want {
+		t.Fatalf("command = %q, want the pane's notice naming the lock: %q", command, want)
+	}
+	if _, set := env[hooks.EnvStatusFile]; set {
+		t.Fatalf("an unwired launch was given the status file %q", env[hooks.EnvStatusFile])
+	}
+	if _, err := os.Stat(manager.StatusFile("abcd1234")); !os.IsNotExist(err) {
+		t.Fatalf("an unwired launch wrote a status line: %v", err)
+	}
+	assertEarlierBlockUntouched(t, crushrc)
+}
+
 func TestMuseLaunchAndRevive(t *testing.T) {
 	cfg, err := config.Default()
 	testenv.Must(t, err)
@@ -710,5 +884,33 @@ func TestCrushLaunchLeavesARelativeConfigurationToACaller(t *testing.T) {
 				t.Fatalf("pane notice present %v, command %q", notice, command)
 			}
 		})
+	}
+}
+
+// A launch with Crush's MCP turned off still reports its conversation and
+// writes no MCP declaration, so the tool runs without the server.
+func TestCrushLaunchWithoutMCPRegistersNoServer(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("fake crush executable is a shell script")
+	}
+	fakeCrush(t)
+	cfg, err := config.Default()
+	testenv.Must(t, err)
+	tool := cfg.Tools["crush"]
+	tool.MCP = "none"
+	manager := hooks.NewManager(t.TempDir())
+	_, env, _, err := Environment(manager, "crush", tool, tool.Command, "abcd1234", t.TempDir(), time.Time{}, nil, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	data, err := os.ReadFile(filepath.Join(os.Getenv("CRUSH_GLOBAL_CONFIG"), "crushrc"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if text := string(data); !strings.Contains(text, "hook add SessionStart --name agent-manager") || strings.Contains(text, "mcp add agent-manager") {
+		t.Fatalf("crushrc = %q", text)
+	}
+	if env["CRUSH_CLIENT_SERVER"] != "" {
+		t.Fatalf("a launch without MCP set CRUSH_CLIENT_SERVER=%q", env["CRUSH_CLIENT_SERVER"])
 	}
 }

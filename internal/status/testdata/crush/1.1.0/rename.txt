@@ -1,0 +1,40 @@
+
+   The user wants me to use the question tool to ask whether they prefer option A or option B. This is a    ╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱
+   preference question with two meaningful alternatives, so I should use single_choice with two choices     ╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱
+   (yes_no is not for A-vs-B choices). Description required, under 300 chars. Choices need id and label,     Charm™                v1.1.0
+   description optional under 100 chars.                                                                    ▄▀▀▀▀ █▀▀▀▄ █   █ ▄▀▀▀▀ █   █
+                                                                                                            █     █▀▀▀▄ █   █ ▀▀▀▀█ █▀▀▀█
+   Thought for 1s                                                                                            ▀▀▀▀ ▀   ▀  ▀▀▀  ▀▀▀▀  ▀   ▀
+                                                                                                            ╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱
+   ✓ Question Do you prefer option A or option B? (took=4m 10s)
+                                   ╭────────────────────────────────────────────────────────────────────╮   Ask which color I like
+     ✓ Do you prefer option A or op│ Sessions ╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱ │
+                                   │                                                                    │   /tmp/amval/work/wide
+   The user selected A. I should re│ Rename this session?                                               │
+   received: A. Just state it brief│                                                                    │   ◇ GLM-5.4 via Z.AI
+                                   │ Ask which color I like                                             │     Reasoning Max
+   Thought for 1s                  │                                                                    │     2% (29.8K) $0.08
+                                   │                                                                    │
+   You chose option A.             │                                                                    │   Modified Files ──────────────
+                                   │                                                                    │
+   ◇ GLM-5.4 via Z.AI in 4m17s • 17│                                                                    │   None
+                                   │                                                                    │
+ │ Use the bash tool to run sleep 2│                                                                    │   LSPs ────────────────────────
+                                   │                                                                    │
+   Hook allow-cargo ^bash$ → OK    │                                                                    │   None
+                                   │                                                                    │
+   ✓ Bash Sleep for 25 seconds (too│                                                                    │   MCPs ────────────────────────
+                                   │                                                                    │
+     sleep 25                      │                                                                    │   ● imap 40 tools
+                                   │                                                                    │
+   Done.                           │ enter confirm • esc cancel                                         │   Skills ──────────────────────
+                                   ╰────────────────────────────────────────────────────────────────────╯
+   ◇ GLM-5.4 via Z.AI in 43s • 17:33 ────────────────────────────────────────────────────────────────────   ● crush-config
+                                                                                                            ● crush-hooks
+                                                                                                            ● jq
+   > Ready!
+ :::
+ :::
+
+  ▼ NORMAL   tab focus chat • shift+tab mode • / or ctrl+p commands • ctrl+l models …
+
