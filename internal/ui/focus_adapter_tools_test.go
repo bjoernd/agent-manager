@@ -48,6 +48,7 @@ var builtinKeyModes = map[string]struct {
 	"muse":         {legacyKeys, "not verified: not installed"},
 	"omp":          {legacyKeys, "not verified: not installed"},
 	"kiro":         {legacyKeys, "not verified: not installed"},
+	"crush":        {legacyKeys, "VT10x, Crush 1.1.0 under tmux 3.8a"},
 	"copilot":      {extendedKeys, "Ext 2, Copilot CLI 1.0.114 under tmux 3.8"},
 }
 
