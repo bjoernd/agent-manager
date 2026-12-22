@@ -1,0 +1,40 @@
+
+  ╱╱╱╱╱╱  Charm™                     v1.1.0 ╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱
+  ╱╱╱╱╱╱ ▄▀▀▀▀ █▀▀▀▀▀▀▀▀▄ █   █ ▄▀▀▀▀ █   █ ╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱
+  ╱╱╱╱╱╱ █     █▀▀▀▀▀▀▀▀▄ █   █ ▀▀▀▀█ █▀▀▀█ ╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱
+  ╱╱╱╱╱╱  ▀▀▀▀ ▀        ▀  ▀▀▀  ▀▀▀▀  ▀   ▀ ╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱
+
+  /tmp/amval/work/mocksso
+
+  ◇ Plain Model via Plain
+    Thinking Off
+
+  LSPs                           MCPs                           Skills
+                                        ╭──────────────────────────────────────────────────────────╮
+  None                           None   │ Authenticate with Mock Browser ╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱ │
+                                        │                                                          │
+                                        │ Press enter to open the browser and authenticate.        │
+                                        │                                                          │
+                                        │ Browser not opening? Pay a visit to:                     │
+                                        │ http://127.0.0.1:18797/auth/start                        │
+                                        │                                                          │
+                                        │ ⣯ Waiting for browser authentication...                  │
+                                        │                                                          │
+                                        │ Declined or browser didn't connect? Enter the code from  │
+                                        │ the page:                                                │
+                                        │                                                          │
+                                        │ > Paste the code from the browser...                     │
+                                        │                                                          │
+                                        │ enter open browser • esc cancel • tab enter code …       │
+                                        ╰──────────────────────────────────────────────────────────╯
+
+
+
+
+
+   > Ready!
+ :::
+ :::
+
+  ▼ NORMAL   tab change focus • / or ctrl+p commands • shift+tab mode • ctrl+l models • ctrl+j newline • ctrl+c quit • ctrl+g more
+
