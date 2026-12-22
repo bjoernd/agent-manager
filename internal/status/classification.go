@@ -5,6 +5,8 @@ import (
 	"strconv"
 	"strings"
 	"unicode"
+
+	"github.com/charmbracelet/x/ansi"
 )
 
 // TypingHold reports why text typed into this pane now would land somewhere
@@ -120,6 +122,18 @@ func (tr toolRules) matchScope(pane string) string {
 	cutoffTail := pane[len(region):]
 	hasWaitingFooter := tr.hasWaitingFooter(cutoffTail)
 	lines := strings.Split(tr.withoutComposerRule(region, cutoffTail), "\n")
+	if box := tr.openDialogBox(strings.Split(pane, "\n")); box != "" {
+		// A dialog drawn over the transcript waits on the user, so its rows
+		// are read before the turn's. A box no rule reads, such as one a
+		// reply printed, leaves the turn's own rows to decide.
+		scope := box
+		if hasWaitingFooter {
+			scope += cutoffTail
+		}
+		if _, ok := tr.matchRules(scope); ok {
+			return scope
+		}
+	}
 	if lastEnd := tr.lastTurnEndIndex(lines); lastEnd >= 0 {
 		scope := tr.withoutInputRows(lines[lastEnd+1:])
 		// 0.179 heads the completed turn's final reply with its summary,
@@ -243,6 +257,70 @@ func (tr toolRules) hasWaitingFooter(cutoffTail string) bool {
 		}
 	}
 	return false
+}
+
+// openDialogBox is the rows of a dialog box whose borders dialog_box
+// matches: from the top border above its body down to the bottom border
+// lowest on screen, the body being the rows above it that draw a box wall
+// over its columns. Each body row starts at that wall, so transcript text
+// showing through to its left is cut off and a panel drawn to its right
+// stays. A border with no top border over its body, such as one a reply
+// printed above its controls, is no dialog.
+func (tr toolRules) openDialogBox(rows []string) string {
+	if tr.dialogBox == nil {
+		return ""
+	}
+	bottom := -1
+	for i, row := range rows {
+		if tr.dialogBox.MatchString(row) {
+			bottom = i
+		}
+	}
+	if bottom < 0 {
+		return ""
+	}
+	// The line that ends a turn follows an overlay with no row between,
+	// while a reply is set apart from its footer by a blank row, and a box
+	// a reply printed earlier has the reply below it. So a box with a
+	// turn's end below it is the dialog only when that line is the row
+	// under its border.
+	for i, row := range rows[bottom+1:] {
+		if i > 0 && tr.turnEnd.MatchString(row) {
+			return ""
+		}
+	}
+	match := tr.dialogBox.FindStringIndex(rows[bottom])
+	from := ansi.StringWidth(rows[bottom][:match[0]])
+	until := ansi.StringWidth(rows[bottom][:match[1]])
+	top := bottom
+	for top > 0 && wallAt(rows[top-1], from, until) >= 0 {
+		top--
+	}
+	if top == 0 || !tr.dialogBox.MatchString(rows[top-1]) {
+		return ""
+	}
+	top--
+	box := make([]string, 0, bottom-top+1)
+	for i, row := range rows[top:bottom] {
+		if at := wallAt(row, from, until); i > 0 && at >= 0 {
+			row = row[at:]
+		}
+		box = append(box, row)
+	}
+	return strings.Join(append(box, rows[bottom]), "\n")
+}
+
+// wallAt is where row draws a box wall, a │, starting at a column from up
+// to until, or -1.
+func wallAt(row string, from, until int) int {
+	column := 0
+	for i, r := range row {
+		if r == '│' && from <= column && column < until {
+			return i
+		}
+		column += ansi.StringWidth(string(r))
+	}
+	return -1
 }
 
 // composerRule reports whether line is only the horizontal rule a composer

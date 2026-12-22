@@ -1,0 +1,5 @@
+Authenticate with Mock MCP (1/2)
+
+Authentication successful!
+
+enter next • esc exit

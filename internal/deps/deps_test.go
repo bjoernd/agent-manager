@@ -144,7 +144,7 @@ func TestHintOnWindowsAvoidsUnixInstallers(t *testing.T) {
 	if got, want := hint("windows", "git"), "install it with: scoop install git"; got != want {
 		t.Fatalf("hint = %q, want %q", got, want)
 	}
-	for _, tool := range []string{"claude", "codex", "gemini", "grok", "hermes", "muse", "opencode", "pi", "agy", "omp", "kiro-cli", "copilot"} {
+	for _, tool := range []string{"claude", "codex", "gemini", "grok", "hermes", "muse", "opencode", "pi", "agy", "omp", "kiro-cli", "crush", "copilot"} {
 		if got := hint("windows", tool); strings.Contains(got, "curl") {
 			t.Fatalf("hint for %s = %q, want no Unix installer", tool, got)
 		}
@@ -156,7 +156,7 @@ func TestHintOnWindowsAvoidsUnixInstallers(t *testing.T) {
 // the plain-shell rows are not agent CLIs; cmd is documented as unsupported
 // on native Windows.
 func TestEveryBuiltinAgentHasAWindowsInstall(t *testing.T) {
-	agents := []string{"claude", "codex", "gemini", "grok", "hermes", "muse", "opencode", "pi", "agy", "omp", "kiro-cli", "copilot"}
+	agents := []string{"claude", "codex", "gemini", "grok", "hermes", "muse", "opencode", "pi", "agy", "omp", "kiro-cli", "crush", "copilot"}
 	for _, tool := range agents {
 		if got := installers("windows")[tool]; got == "" {
 			t.Errorf("%s has no Windows install", tool)
@@ -222,6 +222,18 @@ func TestWindowsRecipes(t *testing.T) {
 	}
 	if !strings.Contains(windowsOfficial["cmd"], "command-code") {
 		t.Fatalf("cmd = %q, want the npm package", windowsOfficial["cmd"])
+	}
+}
+
+func TestCrushInstallRecipe(t *testing.T) {
+	if got, want := official["crush"], unixNpm("crush", "@charmland/crush"); got != want {
+		t.Fatalf("crush Unix install = %q want %q", got, want)
+	}
+	if got, want := windowsOfficial["crush"], windowsNpm("@charmland/crush"); got != want {
+		t.Fatalf("crush Windows install = %q want %q", got, want)
+	}
+	if got, want := shown["crush"], "npm install -g @charmland/crush"; got != want {
+		t.Fatalf("crush shown install = %q want %q", got, want)
 	}
 }
 
