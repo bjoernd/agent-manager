@@ -1,0 +1,7 @@
+AWS SSO Authentication
+
+https://device.sso.us-east-1.amazonaws.com/?user_code=ABCD-EFGH
+
+Waiting for authentication...
+
+enter open in browser • esc cancel • c copy url

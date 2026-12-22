@@ -1,0 +1,32 @@
+
+   Charm™ CRUSH ╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱ ~/t/a/w/fix • 5% • ctrl+d open
+
+
+   ◇ GLM-5.4 via Z.AI in 1m50s • 17:23 ──────────────────────────────────────────────────────────
+
+ │ Write a detailed 2000 word explanation of garbage collection.
+
+   … (13 lines hidden) [click or space to expand]
+
+   2. Core concepts — roots (stack, globals, registers), reachability, tracing vs. reference
+   counting, safepoints, stop-the-world vs. concurrent, mutator/collector terminology.
+   3. Tracing algorithms:
+     • Mark-sweep (tri-colour marking)
+     • Mark-compact
+     • Copying (semispace, Cheney)
+     • Generational hypothesis, nurseries, card tables / write barriers, remembered sets
+     • Incremental and concurrent collection, write barriers, pre/post barriers
+     • Pauseless approaches (C4/ZGC/Shenandoah)
+   4. Reference counting — pros/cons, cycles, deferred
+
+   Thought for 4s
+
+   Canceled
+
+
+   > Ready for instructions
+ :::
+ :::
+
+  ▼ NORMAL   tab focus chat • shift+tab mode • / or ctrl+p commands • ctrl+l models …
+

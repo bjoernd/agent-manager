@@ -1,0 +1,40 @@
+
+   automatically after enough changes, but tables that grow through bulk loads often need a manual          ╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱
+   refresh. A plan built on stale statistics is a common cause of a query that was fast and became slow     ╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱
+   with no code change.                                                                                      Charm™                v1.1.0
+                                                                                                            ▄▀▀▀▀ █▀▀▀▄ █   █ ▄▀▀▀▀ █   █
+   B-trees also accumulate fragmentation: pages left half empty after many deletions. Rebuilding an index   █     █▀▀▀▄ █   █ ▀▀▀▀█ █▀▀▀█
+   rewrites it compactly, and most engines can do this online, without blocking writes.                      ▀▀▀▀ ▀   ▀  ▀▀▀  ▀▀▀▀  ▀   ▀
+                                                                                                            ╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱
+   ## 11. Summary
+                                                                                                            Ask which color I like
+   An index is a sorted copy of part of your data: fast lookups in exchange for storage and write speed.
+   Index what your important queries filter, join, and sort, put equality columns first, keep the set       /tmp/amval/work/wide
+   small, and keep statistics fresh.
+                                                                                                            ◇ GLM-5.4 via Z.AI
+   ◇ GLM-5.4 via Z.AI in 2m56s • 17:39 ──────────────────────────────────────────────────────────────────     Reasoning Max
+                                                                                                              5% (52.1K) $0.20
+ │ Write a detailed 500 word explanation of database indexing.
+                                                                                                            Modified Files ──────────────
+   … (49 lines hidden) [click or space to expand]
+                                                                                                            None
+
+   ## When the engine uses it                                                                               LSPs ────────────────────────
+
+   The optimizer estimates how many rows a condition matches, using statistics on column values, and        None
+   compares that against a full scan. A filter matching a few per cent of rows benefits from the index.
+   One matching most of the table is often cheaper by scanning, because fetching scattered rows through     MCPs ────────────────────────
+   the index costs a page read each. An index is covering when it holds every column the query needs, so
+   the table is never touched.                                                                              ● imap 40 tools
+
+   Count: The1 optimizer2 estimates3                                                                        Skills ──────────────────────
+
+   !^b32^~0a_*b$€~ Thinking 14s                                                                             ● crush-config
+                                                                                                            ● crush-hooks
+                                                                                                            ● jq
+  #  Sysadmin mode!
+ :::
+ :::
+
+  ▼ SYSADMIN   esc cancel • tab focus chat • shift+tab mode • / or ctrl+p commands • ctrl+l models …
+

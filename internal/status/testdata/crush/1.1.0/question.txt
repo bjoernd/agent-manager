@@ -1,0 +1,40 @@
+
+ │ Ask me which color I like, as a single question, and wait for my answer. Do not use any tools.           ╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱
+                                                                                                            ╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱
+   The user wants me to ask which color they like, as a single question, and wait for their answer. No       Charm™                v1.1.0
+   tools. So just ask the question.                                                                         ▄▀▀▀▀ █▀▀▀▄ █   █ ▄▀▀▀▀ █   █
+                                                                                                            █     █▀▀▀▄ █   █ ▀▀▀▀█ █▀▀▀█
+   Thought for 1s                                                                                            ▀▀▀▀ ▀   ▀  ▀▀▀  ▀▀▀▀  ▀   ▀
+                                                                                                            ╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱
+   Which color do you like?
+                                                                                                            Ask which color I like
+   ◇ GLM-5.4 via Z.AI in 7s • 17:27 ─────────────────────────────────────────────────────────────────────
+                                                                                                            /tmp/amval/work/wide
+ │ Use the question tool to ask me whether I prefer option A or option B, then wait for my answer.
+                                                                                                            ◇ GLM-5.4 via Z.AI
+   The user wants me to use the question tool to ask whether they prefer option A or option B. This is a      Reasoning Max
+   preference question with two meaningful alternatives, so I should use single_choice with two choices       2% (29.5K) $0.04
+   (yes_no is not for A-vs-B choices). Description required, under 300 chars. Choices need id and label,
+   description optional under 100 chars.                                                                    Modified Files ──────────────
+
+   Thought for 1s                                                                                           None
+
+   ● Question Do you prefer option A or option B? (took=2s)                                                 LSPs ────────────────────────
+
+   Running 6s...                                                                                            None
+
+                                                                                                            MCPs ────────────────────────
+  ?  Do you prefer option A or option B?
+                                                                                                            ● imap 40 tools
+   Pick whichever option you prefer between A and B.
+                                                                                                            Skills ──────────────────────
+ ┃ Option A
+ ┃ The first alternative.                                                                                   ● crush-config
+                                                                                                            ● crush-hooks
+   Option B                                                                                                 ● jq
+   The second alternative.
+
+   > Something else?
+
+  ▼ NORMAL   [ prev tab • ] next tab • ↑ up • ↓ down • enter select • 1-2 quick select • alt+n note …
+
