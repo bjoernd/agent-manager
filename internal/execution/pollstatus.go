@@ -1,6 +1,8 @@
 package execution
 
 import (
+	"database/sql"
+	"errors"
 	"time"
 
 	"github.com/YoanWai/agent-manager/internal/hooks"
@@ -76,9 +78,31 @@ func (p *Runner) paneVerdict(sess store.Session, pane string, agentAlive bool, p
 				return "", err
 			}
 		} else if report, ok := p.hooks.Read(sess.ID); ok && report.State != hooks.Submitted {
-			// A submit can be turned away by a hook, which leaves nothing
-			// after it, so the pane decides until a turn event lands.
-			return p.applyHookStatus(sess, text, report.State), nil
+			// A revive resumes the same conversation under a new launch, and
+			// the outgoing launch's reporter can still write after it, so a
+			// report speaks only for the conversation and the launch the row
+			// is on now.
+			currentConversation, currentLaunch := sess.AgentSessionID, store.LaunchStamp(sess.AgentLaunchedAt)
+			deleted := false
+			if (report.ConversationID != "" && report.ConversationID != currentConversation) || (report.Launch != nil && *report.Launch != currentLaunch) {
+				current, err := p.store.Get(sess.ID)
+				switch {
+				case errors.Is(err, sql.ErrNoRows):
+					deleted = true
+				case err != nil:
+					return "", err
+				default:
+					currentConversation, currentLaunch = current.AgentSessionID, store.LaunchStamp(current.AgentLaunchedAt)
+				}
+			}
+			if !deleted && (report.ConversationID == "" || report.ConversationID == currentConversation) && (report.Launch == nil || *report.Launch == currentLaunch) {
+				if report.ConversationID != "" {
+					p.statusReports[sess.ID] = reportOrigin{conversation: report.ConversationID, launch: report.Launch}
+				}
+				// A submit can be turned away by a hook, which leaves nothing
+				// after it, so the pane decides until a turn event lands.
+				return p.applyHookStatus(sess, text, report.State), nil
+			}
 		}
 	}
 	newStatus, matched := p.engine.Match(sess.Tool, text)
@@ -196,6 +220,10 @@ func turnInFlight(current string) bool {
 func (p *Runner) applyHookStatus(sess store.Session, text, hookStatus string) string {
 	paneStatus, matched := p.engine.Match(sess.Tool, text)
 	switch hookStatus {
+	case status.Idle:
+		if sess.Tool == "crush" && matched && paneStatus == status.Waiting {
+			return status.Waiting
+		}
 	case status.Finished:
 		if matched && (paneStatus == status.Waiting || paneStatus == status.Errored || paneStatus == status.Working) {
 			return paneStatus
@@ -204,6 +232,11 @@ func (p *Runner) applyHookStatus(sess store.Session, text, hookStatus string) st
 			return status.Idle
 		}
 	case status.Working:
+		if sess.Tool == "crush" && paneStatus == status.Finished && !sess.AgentLaunchedAt.IsZero() {
+			// A summary from the revived conversation must not outrank the
+			// native TurnStart that began a new turn in this launch.
+			return status.Working
+		}
 		if p.atRest(sess.Tool, text, paneStatus, matched) && p.engine.Interrupted(sess.Tool, text) {
 			return status.Idle
 		}

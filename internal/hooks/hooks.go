@@ -16,6 +16,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"strconv"
 	"strings"
 	"time"
 
@@ -205,10 +206,14 @@ func (m *Manager) WriteInstallScript(id, body string) (string, error) {
 }
 
 // Report is the state a session's hooks last wrote and when they wrote it,
-// which tells one report from the next when both carry the same state.
+// which tells one report from the next when both carry the same state. The
+// conversation and the launch are those the report speaks for; a report
+// that names no launch leaves it nil.
 type Report struct {
-	State string
-	At    time.Time
+	State          string
+	ConversationID string
+	Launch         *int64
+	At             time.Time
 }
 
 // TurnStarted reports a state only an event inside a turn writes.
@@ -234,11 +239,26 @@ func (m *Manager) Read(id string) (Report, bool) {
 	if err != nil {
 		return Report{}, false
 	}
-	// a background agent's waiting carries its id after the state
-	state, _, _ := strings.Cut(strings.TrimSpace(string(raw)), " ")
+	fields := strings.Fields(string(raw))
+	if len(fields) == 0 || len(fields) > 3 {
+		return Report{}, false
+	}
+	state := fields[0]
+	// A line carries a conversation only with the launch it speaks for.
+	// Anything else after the state, such as the background agent a
+	// waiting names, is left to the state.
+	conversationID := ""
+	var launch *int64
+	if len(fields) == 3 {
+		stamp, err := strconv.ParseInt(fields[2], 10, 64)
+		if err != nil || stamp < 0 {
+			return Report{}, false
+		}
+		conversationID, launch = fields[1], &stamp
+	}
 	switch state {
 	case Submitted, status.Working, status.Waiting, status.Finished, status.Idle, status.Errored:
-		return Report{State: state, At: info.ModTime()}, true
+		return Report{State: state, ConversationID: conversationID, Launch: launch, At: info.ModTime()}, true
 	}
 	return Report{}, false
 }

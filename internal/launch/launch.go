@@ -19,6 +19,7 @@ import (
 	"github.com/YoanWai/agent-manager/internal/hooks"
 	"github.com/YoanWai/agent-manager/internal/mcpreg"
 	"github.com/YoanWai/agent-manager/internal/sessionreport"
+	"github.com/YoanWai/agent-manager/internal/status"
 	"github.com/YoanWai/agent-manager/internal/store"
 	"github.com/YoanWai/agent-manager/internal/tmux"
 	"github.com/google/uuid"
@@ -269,14 +270,41 @@ func Environment(manager *hooks.Manager, toolName string, tool config.Tool, base
 	if err != nil {
 		return "", nil, "", err
 	}
-	if tracksConversations {
+	reporting, unwired := tracksConversations, ""
+	if reporting && timedOut != nil && tool.SessionReport == "crush" {
+		// Both of Crush's blocks take the same lock, and registration has
+		// just waited it out: the hooks would only wait on the same holder.
+		unwired = timedOut.Error()
+	} else if reporting {
 		target := sessionreport.Target{Exe: Executable(), HooksDir: manager.Dir(), TelemetryFile: manager.TelemetryFile(id, stamp), Cwd: cwd}
+		wired := command
 		command, err = sessionreport.Apply(tool.SessionReport, target, command, env)
+		var lockTimedOut *sessionreport.LockTimeout
+		if errors.As(err, &lockTimedOut) {
+			unwired, command, err = lockTimedOut.Error(), wired, nil
+		}
 		if err != nil {
 			return "", nil, "", err
 		}
 	}
+	if unwired != "" {
+		command = sessionreport.Unwired(toolName, command, unwired)
+		reporting = false
+	}
 	agentFile := manager.AgentFile(id)
+	if toolName == "crush" {
+		if reporting {
+			if err := os.WriteFile(manager.StatusFile(id), []byte(status.Idle), 0o644); err != nil {
+				return "", nil, "", err
+			}
+			env[hooks.EnvStatusFile] = manager.StatusFile(id)
+		} else if err := manager.Remove(id); err != nil {
+			// A line from an earlier launch would hold the row at idle, with
+			// no hook left to change it.
+			return "", nil, "", err
+		}
+		return asAgentProcess(agentFile, stamp, command), env, warning, nil
+	}
 	if tool.StatusSource != hooks.StatusSourceClaude {
 		return asAgentProcess(agentFile, stamp, command), env, warning, nil
 	}
