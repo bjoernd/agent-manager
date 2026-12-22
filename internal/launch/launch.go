@@ -257,7 +257,7 @@ func Environment(manager *hooks.Manager, toolName string, tool config.Tool, base
 	if err := os.MkdirAll(manager.Dir(), 0o755); err != nil {
 		return "", nil, "", err
 	}
-	command, err := mcpreg.Apply(mcpreg.Style(toolName, tool.MCP), Executable(), manager.Dir(), agentCommand(baseCommand), env)
+	command, err := mcpreg.Apply(mcpreg.Style(toolName, tool.MCP), Executable(), manager.Dir(), agentCommand(baseCommand), env, cwd)
 	var timedOut *mcpreg.TimeoutError
 	if errors.As(err, &timedOut) {
 		// A CLI that stops answering must not keep the session from
