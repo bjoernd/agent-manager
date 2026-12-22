@@ -1,6 +1,8 @@
 package execution
 
 import (
+	"database/sql"
+	"errors"
 	"time"
 
 	"github.com/YoanWai/agent-manager/internal/hooks"
@@ -60,6 +62,34 @@ func (p *Runner) waitingScreen(tool, pane string) string {
 	return p.engine.RegionContent(tool, region) + "\x00" + question
 }
 
+// reportSpeaksFor says whether a report on a session's hooks was written
+// for the conversation and the launch its row is on now. A revive resumes
+// the same conversation under a new launch, and the outgoing launch's
+// reporter can still write after it. The row is read again when this copy
+// disagrees with the report, since another process may have moved it, and
+// a deleted row has nothing a report speaks for.
+func (p *Runner) reportSpeaksFor(sess store.Session, report hooks.Report) (bool, error) {
+	if stampedFor(sess, report) {
+		return true, nil
+	}
+	current, err := p.store.Get(sess.ID)
+	if errors.Is(err, sql.ErrNoRows) {
+		return false, nil
+	}
+	if err != nil {
+		return false, err
+	}
+	return stampedFor(current, report), nil
+}
+
+// stampedFor says whether a report's stamp is the session's. A report
+// that carries none, such as one naming a background agent, speaks for
+// any session.
+func stampedFor(sess store.Session, report hooks.Report) bool {
+	return (report.ConversationID == "" || report.ConversationID == sess.AgentSessionID) &&
+		(report.Launch == nil || *report.Launch == store.LaunchStamp(sess.AgentLaunchedAt))
+}
+
 func (p *Runner) paneVerdict(sess store.Session, pane string, agentAlive bool, paneHashes map[string]uint64) (string, error) {
 	text := p.engine.Plain(sess.Tool, pane)
 	region, hasRegion := p.engine.ActivityRegion(sess.Tool, text)
@@ -76,9 +106,18 @@ func (p *Runner) paneVerdict(sess store.Session, pane string, agentAlive bool, p
 				return "", err
 			}
 		} else if report, ok := p.hooks.Read(sess.ID); ok && report.State != hooks.Submitted {
-			// A submit can be turned away by a hook, which leaves nothing
-			// after it, so the pane decides until a turn event lands.
-			return p.applyHookStatus(sess, text, report.State), nil
+			speaks, err := p.reportSpeaksFor(sess, report)
+			if err != nil {
+				return "", err
+			}
+			if speaks {
+				if report.ConversationID != "" {
+					p.statusReports[sess.ID] = reportOrigin{conversation: report.ConversationID, launch: report.Launch}
+				}
+				// A submit can be turned away by a hook, which leaves nothing
+				// after it, so the pane decides until a turn event lands.
+				return p.applyHookStatus(sess, text, report.State), nil
+			}
 		}
 	}
 	newStatus, matched := p.engine.Match(sess.Tool, text)
@@ -196,6 +235,10 @@ func turnInFlight(current string) bool {
 func (p *Runner) applyHookStatus(sess store.Session, text, hookStatus string) string {
 	paneStatus, matched := p.engine.Match(sess.Tool, text)
 	switch hookStatus {
+	case status.Idle:
+		if sess.Tool == "crush" && matched && paneStatus == status.Waiting {
+			return status.Waiting
+		}
 	case status.Finished:
 		if matched && (paneStatus == status.Waiting || paneStatus == status.Errored || paneStatus == status.Working) {
 			return paneStatus
@@ -204,6 +247,11 @@ func (p *Runner) applyHookStatus(sess store.Session, text, hookStatus string) st
 			return status.Idle
 		}
 	case status.Working:
+		if sess.Tool == "crush" && paneStatus == status.Finished && !sess.AgentLaunchedAt.IsZero() {
+			// A summary from the revived conversation must not outrank the
+			// native TurnStart that began a new turn in this launch.
+			return status.Working
+		}
 		if p.atRest(sess.Tool, text, paneStatus, matched) && p.engine.Interrupted(sess.Tool, text) {
 			return status.Idle
 		}

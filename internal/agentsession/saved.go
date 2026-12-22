@@ -91,6 +91,13 @@ func Saved(sessionStore, sessionReport, id string, launch Launch) (bool, error) 
 		_, saved := snapshot[id]
 		return saved, nil
 	}
+	if sessionStore == "" && sessionReport == "crush" {
+		saved, err := crushSaved(id, launch)
+		if err != nil {
+			return false, fmt.Errorf("cannot read the conversations crush saved: %w", err)
+		}
+		return saved, nil
+	}
 	if sessionStore != "" {
 		snapshot, ok := snapshotUnder(sessionStore, launch.Cwd, launch.Profile, launch.Env)
 		if !ok {

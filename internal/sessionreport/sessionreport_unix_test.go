@@ -408,13 +408,14 @@ func TestStripJSONCommentsKeepsStrings(t *testing.T) {
 	}
 }
 
-// No launch writes a file the user or a CLI owns. Every shipped tool is
-// wired under a home that holds each CLI's own settings, and afterwards
-// only the hooks directory has changed.
+// No launch writes a file the user or a CLI owns, apart from Crush's
+// documented global crushrc. Every other shipped tool is wired under a home
+// that holds each CLI's own settings, and afterwards only the hooks directory
+// and its lock file have changed.
 func TestNoLaunchWritesOutsideTheHooksDir(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("HOME", home)
-	for _, variable := range []string{"GEMINI_CLI_HOME", "GROK_HOME", "HERMES_HOME", "OPENCODE_CLI_CONFIG_CONTENT", "OPENCODE_CONFIG_DIR", "XDG_CONFIG_HOME", "GEMINI_CLI_SYSTEM_DEFAULTS_PATH"} {
+	for _, variable := range []string{"GEMINI_CLI_HOME", "GROK_HOME", "HERMES_HOME", "OPENCODE_CLI_CONFIG_CONTENT", "OPENCODE_CONFIG_DIR", "XDG_CONFIG_HOME", "CRUSH_GLOBAL_CONFIG", "GEMINI_CLI_SYSTEM_DEFAULTS_PATH"} {
 		t.Setenv(variable, "")
 	}
 	t.Setenv("GEMINI_CLI_SYSTEM_SETTINGS_PATH", filepath.Join(home, "system", "settings.json"))
@@ -438,6 +439,11 @@ func TestNoLaunchWritesOutsideTheHooksDir(t *testing.T) {
 	}
 	after := snapshot(t, home)
 	for path, stamp := range after {
+		// Crush's global crushrc is the documented exception: it carries the
+		// MCP registration and conversation hooks for every managed launch.
+		if path == filepath.Join(home, ".config", "crush") || path == filepath.Join(home, ".config", "crush", "crushrc") || path == filepath.Join(home, ".config", "crush", "crushrc.lock") {
+			continue
+		}
 		if strings.HasPrefix(path, hooksDir+string(filepath.Separator)) || path == hooksDir || strings.HasPrefix(hooksDir, path+string(filepath.Separator)) {
 			continue
 		}
