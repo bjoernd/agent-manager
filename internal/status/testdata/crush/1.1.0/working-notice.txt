@@ -1,0 +1,40 @@
+
+                                                     │ and on-call                                          ╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱
+    Schedule overrun                                 │ Expect data migration to take over half of each      ╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱
+                                                     │ extraction; time-box and cut scope                    Charm™                v1.1.0
+    Partial failures in multi-step flows             │ Sagas, retry queues, dead-letter topics with         ▄▀▀▀▀ █▀▀▀▄ █   █ ▄▀▀▀▀ █   █
+                                                     │ alerting                                             █     █▀▀▀▄ █   █ ▀▀▀▀█ █▀▀▀█
+                                                                                                             ▀▀▀▀ ▀   ▀  ▀▀▀  ▀▀▀▀  ▀   ▀
+   ## 10. Measuring success                                                                                 ╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱
+
+   Track lead time for changes, deployment frequency, change failure rate, and mean time to recovery        Ask which color I like
+   before and after each extraction. Per service, watch error rate, latency, and saturation. An
+   extraction is complete only when the four delivery metrics are no worse than before and the owning       /tmp/amval/work/wide
+   team can release independently.
+                                                                                                            ◇ GLM-5.4 via Z.AI
+   ◇ GLM-5.4 via Z.AI in 1m54s • 17:36 ──────────────────────────────────────────────────────────────────     Reasoning Max
+                                                                                                              1% (14.9K) $0.12
+ │ Write a detailed 1000 word explanation of database indexing.
+                                                                                                            Modified Files ──────────────
+   … (39 lines hidden) [click or space to expand]
+                                                                                                            None
+   engine83 navigates84 directly85 to86 the87 matching88 entries89 typically90 in91 three92 or93 four94
+   page95 reads96 regardless97 of98 table99 size100.                                                        LSPs ────────────────────────
+
+   100 words.                                                                                               None
+
+   Section 2: B+ trees                                                                                      MCPs ────────────────────────
+
+   Most indexes are B+ trees, a balanced tree tuned for disk and page-based storage.                        ● imap 40 tools
+
+   • Leaves hold the sorted key values, linked to their neighbours so range scans walk                      Skills ──────────────────────
+
+   +$&#9@986*f4c*@ Thinking 15s                                                                             ● crush-config
+                                                                                                            ● crush-hooks
+                                                                                                            ● jq
+  !  Go crazy
+ :::
+ :::
+
+ WARNING  Agent is busy, please wait before switching input mode...
+

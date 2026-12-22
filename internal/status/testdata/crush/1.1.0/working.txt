@@ -1,0 +1,32 @@
+
+   Charm™ CRUSH ╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱╱ ~/t/a/w/fix • 0% • ctrl+d open
+
+ │ Write a detailed 1000 word explanation of database indexing.
+
+   … (39 lines hidden) [click or space to expand]
+
+   whether it matches. This is a full table scan, and its cost grows linearly with table size. A
+   thousand-row table scans instantly; a hundred-million-row table can take minutes. An index is
+   a separate, compact data structure that stores a copy of one or more columns in sorted order,
+   together with pointers to the rows they came from. It works like the index at the back of a
+   book: instead of reading every page to find a topic, you jump straight to the page numbers
+   listed.
+
+   ## How B-tree indexes work
+
+   Nearly every general-purpose database
+
+   10_DCd!FD(2b!_F Thinking 11s
+
+
+
+
+
+
+
+   > Brrrrr...
+ :::
+ :::
+
+  ▼ NORMAL   esc cancel • tab focus chat • shift+tab mode • / or ctrl+p commands • ctrl+l models …
+

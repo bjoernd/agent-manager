@@ -64,15 +64,15 @@ func TestIsolateGitWithoutGit(t *testing.T) {
 
 func TestIsolateAgentHome(t *testing.T) {
 	developer := t.TempDir()
-	for _, key := range []string{"HOME", "USERPROFILE", "CLAUDE_CONFIG_DIR", "GROK_HOME"} {
+	for _, key := range []string{"HOME", "USERPROFILE", "CLAUDE_CONFIG_DIR", "CRUSH_GLOBAL_CONFIG", "GROK_HOME"} {
 		t.Setenv(key, developer)
 	}
 	cleanup, err := IsolateAgentHome()
 	Must(t, err)
 	home, err := os.UserHomeDir()
 	Must(t, err)
-	if home == developer || os.Getenv("CLAUDE_CONFIG_DIR") != "" || os.Getenv("GROK_HOME") != "" {
-		t.Fatalf("home %q, CLAUDE_CONFIG_DIR %q, GROK_HOME %q still reach the developer's config", home, os.Getenv("CLAUDE_CONFIG_DIR"), os.Getenv("GROK_HOME"))
+	if home == developer || os.Getenv("CLAUDE_CONFIG_DIR") != "" || os.Getenv("CRUSH_GLOBAL_CONFIG") != "" || os.Getenv("GROK_HOME") != "" {
+		t.Fatalf("home %q, CLAUDE_CONFIG_DIR %q, CRUSH_GLOBAL_CONFIG %q, GROK_HOME %q still reach the developer's config", home, os.Getenv("CLAUDE_CONFIG_DIR"), os.Getenv("CRUSH_GLOBAL_CONFIG"), os.Getenv("GROK_HOME"))
 	}
 	cleanup()
 	if _, err := os.Stat(home); !errors.Is(err, fs.ErrNotExist) {
